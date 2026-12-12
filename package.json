@@ -1,0 +1,12 @@
+{
+  "name": "patrol-golden-hour",
+  "version": "2.0.0",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node tests/browser.cjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.0"
+  }
+}

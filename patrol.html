@@ -4,9 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#16151b">
-<title>Patrol • Golden Hour</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<title>Patrol 2.0 • Golden Hour</title>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--ink:#18161c;--deep:#211d26;--cream:#fff0da;--mute:#bca99e;--amber:#ffc18a;--line:#5b4a4b;--mono:"IBM Plex Mono",Consolas,monospace;--pixel:"Silkscreen","Courier New",monospace}
@@ -80,6 +78,8 @@ kbd{font:500 10px var(--mono);letter-spacing:.03em;color:var(--cream);padding:3p
 @media(max-width:450px) and (min-height:620px){.launch{transform:translateY(-57px)}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{transition-duration:.01s!important}}
 </style>
+<link rel="stylesheet" href="src/type.css">
+<link rel="stylesheet" href="src/patrol2.css">
 </head>
 <body>
 <main id="app">
@@ -124,6 +124,8 @@ kbd{font:500 10px var(--mono);letter-spacing:.03em;color:var(--cream);padding:3p
     <div id="touch" aria-label="Touch flight controls">
       <button type="button" data-action="roll">ROLL</button>
       <button type="button" data-action="boost">BOOST</button>
+      <button type="button" data-action="cannon">GUN</button>
+      <button type="button" data-action="target">LOCK</button>
       <button type="button" data-action="fire">FIRE</button>
     </div>
   </section>
@@ -133,6 +135,8 @@ kbd{font:500 10px var(--mono);letter-spacing:.03em;color:var(--cream);padding:3p
       <span class="key"><kbd>LMB</kbd><i>Roll / hold boost</i></span>
       <span class="key"><kbd>RMB / F</kbd><i>Fire</i></span>
       <span class="key"><kbd>SPACE</kbd><i>Change view</i></span>
+      <span class="key combat-key"><kbd>G</kbd><i>Cannon</i></span>
+      <span class="key combat-key"><kbd>TAB</kbd><i>Lock target</i></span>
     </div>
     <div class="rack" aria-label="Missile rack"><label>MISSILES</label><span id="pylons" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="count">4 / 4</span></div>
   </footer>
@@ -460,6 +464,8 @@ const missiles = [], particles = [], marks = [], wingTrails = [[],[]];
 const modeNames = ['overhead','chase','cockpit'];
 let ready=false, started=false, cameraMode=1, camera=null, blendFrom=null, blendTime=1, clock=0, previous=0, frameRate=60, lowRateTime=0, highRateTime=0, resolution=340;
 let terrainData, mapSize=640, mapPeriod=1024, terrainTexture;
+let frameDebt=0, vertexData=new Float32Array(65536), drawCalls=0;
+const STEP=1/60;
 let gl, scenery, geometry, fsVAO, geomVAO, geomBuffer, sound=null;
 let lastLaunch=-10, lastTrail=0, lastWake=0, lastReadout=0;
 const markUniforms = new Float32Array(12*4);
@@ -517,9 +523,10 @@ function selectCamera(next){
   blendTime=0;
   cameraMode=next;
   skybox.dataset.view=modeNames[next];
-  all('[data-camera]').forEach((button)=>button.setAttribute('aria-pressed',String(Number(button.dataset.camera)===next)));
+  all('button[data-camera]').forEach((button)=>button.setAttribute('aria-pressed',String(Number(button.dataset.camera)===next)));
 }
-function start(){
+function start(){ if(ready && !started) game.openSetup(); }
+function beginFlight(){
   if(!ready || started) return;
   started=true;
   blendFrom=camera;
@@ -545,34 +552,37 @@ function updatePointer(event){
   const box=skybox.getBoundingClientRect();
   input.u=clamp((event.clientX-box.left)/box.width,0,1);
   input.v=clamp((event.clientY-box.top)/box.height,0,1);
-  input.x=clamp((input.u-.5)*2.12,-1,1);
-  input.y=clamp((input.v-.5)*2.16,-1,1);
+  game.steerPointer(event,box);
   input.active=true;
 }
 function bind(){
   $('#launch').addEventListener('click',start);
   $('#sound').addEventListener('click',toggleSound);
-  all('[data-camera]').forEach(button=>button.addEventListener('click',()=>{
-    start(); if(started) selectCamera(Number(button.dataset.camera));
+  all('button[data-camera]').forEach(button=>button.addEventListener('click',()=>{
+    if(game.playing) selectCamera(Number(button.dataset.camera));
+    else if(!started && ready) game.openSetup(Number(button.dataset.camera));
   }));
-  const inControl = (e) => Boolean(e.target.closest('button'));
+  const inControl = (e) => Boolean(e.target.closest('button, dialog, input, select'));
   skybox.addEventListener('contextmenu',(e)=>e.preventDefault());
-  skybox.addEventListener('mousemove',(e)=>{if(started && !inControl(e)) updatePointer(e);});
+  skybox.addEventListener('mousemove',(e)=>{if(game.playing && !inControl(e)) updatePointer(e);});
   skybox.addEventListener('mousedown',(e)=>{
-    if(!started || inControl(e)) return;
+    if(!game.playing || inControl(e)) return;
     updatePointer(e);
     if(e.button===0){input.lmb=true;input.held=0;}
     if(e.button===2) fire();
+    if(e.button===1){game.pointerGun=true;game.tapGun();}
     e.preventDefault();
   });
   window.addEventListener('mouseup',(e)=>{
+    if(e.button===1) game.pointerGun=false;
     if(e.button!==0 || !input.lmb) return;
-    if(input.held<.21) requestRoll();
+    if(game.playing && input.held<.21) requestRoll();
     input.lmb=false;
   });
   skybox.addEventListener('pointerdown',(e)=>{
-    if(e.pointerType==='mouse' || !started || inControl(e) || input.touchId!==null) return;
+    if(e.pointerType==='mouse' || !game.playing || inControl(e) || input.touchId!==null) return;
     input.touchId=e.pointerId;
+    game.touchOrigin=[e.clientX,e.clientY];
     skybox.setPointerCapture(e.pointerId);
     updatePointer(e);
     e.preventDefault();
@@ -581,61 +591,46 @@ function bind(){
   function endTouch(e){
     if(e.pointerId!==input.touchId) return;
     input.touchId=null;
-    if(cameraMode!==0) input.x=input.y=0;
+    game.touchOrigin=null;
+    if(cameraMode!==0) {input.x=input.y=0;input.active=true;}
   }
   skybox.addEventListener('pointerup',endTouch);
   skybox.addEventListener('pointercancel',endTouch);
   all('[data-action]').forEach(button=>{
     const action=button.dataset.action;
-    if(action==='boost'){
+    if(action==='boost'||action==='cannon'){
       button.addEventListener('pointerdown',e=>{
-        input.touchBoost=true;button.setPointerCapture(e.pointerId);button.classList.add('active');
+        if(!game.playing) return;
+        if(action==='boost') input.touchBoost=true; else {game.pointerGun=true;game.tapGun();}
+        button.setPointerCapture(e.pointerId);button.classList.add('active');
       });
-      const end=()=>{input.touchBoost=false;button.classList.remove('active');};
+      const end=()=>{if(action==='boost') input.touchBoost=false; else game.pointerGun=false; button.classList.remove('active');};
       button.addEventListener('lostpointercapture',end);
       button.addEventListener('pointerup',end);
       button.addEventListener('pointercancel',end);
     }else{
-      button.addEventListener('click',action==='roll'?requestRoll:fire);
+      button.addEventListener('click',action==='roll'?requestRoll:action==='target'?()=>game.nextTarget():fire);
     }
   });
-  window.addEventListener('keydown',e=>{
-    if(e.code==='Enter' && !started && e.target.tagName!=='BUTTON') start();
-    if(e.code==='Space' && (started || e.target.tagName!=='BUTTON')){
-      e.preventDefault();
-      if(!e.repeat){if(!started) start();else selectCamera((cameraMode+1)%3);}
-    }
-    if(!started || e.altKey || e.ctrlKey || e.metaKey) return;
-    if(e.code==='KeyF' && !e.repeat) fire();
-    if(e.code==='KeyR' && !e.repeat) requestRoll();
-    if(e.code==='ShiftLeft'||e.code==='ShiftRight') input.keyBoost=true;
-    if(e.code.startsWith('Arrow')){e.preventDefault();input.keys.add(e.code);}
-  });
-  window.addEventListener('keyup',e=>{
-    if(e.code==='ShiftLeft'||e.code==='ShiftRight') input.keyBoost=false;
-    input.keys.delete(e.code);
-  });
-  window.addEventListener('blur',()=>{
-    input.lmb=input.touchBoost=input.keyBoost=false;
-    input.keys.clear();
-    input.x=input.y=0;
-  });
+  game.bindKeys();
   new ResizeObserver(()=>{if(gl) resize();}).observe(skybox);
 }
 function stepFlight(dt){
+  if(started && !ship.alive) return;
   const direction=frameAxes(ship.yaw,ship.pitch,0).f;
   const previousAltitude=ship.p[1];
   input.held=input.lmb ? input.held+dt : 0;
-  ship.boost=started && (input.held>=.21 || input.touchBoost || input.keyBoost);
-  let steer=input.x, vertical=-input.y;
-  const keyX=Number(input.keys.has('ArrowRight'))-Number(input.keys.has('ArrowLeft'));
-  const keyY=Number(input.keys.has('ArrowUp'))-Number(input.keys.has('ArrowDown'));
+  const tuning=game.flightTuning();
+  ship.boost=started && tuning.power>.38 && (input.held>=.21 || input.touchBoost || input.keyBoost);
+  let steer=game.looking?0:input.x, vertical=game.looking?0:-input.y;
+  const keyX=input.axisX||0;
+  const keyY=input.axisY||0;
   if(keyX||keyY){steer=keyX;vertical=keyY;}
-  const isAuto=!started || (!input.active && !keyX && !keyY);
+  const isAuto=!started || (!input.active && !keyX && !keyY && !game.looking);
   if(isAuto){
     steer=.235*Math.sin(clock*.61)+.10*Math.sin(clock*.23);
     vertical=.06*Math.sin(clock*.38);
-  }else if(cameraMode===0 && !keyX && !keyY){
+  }else if(cameraMode===0 && !keyX && !keyY && !game.looking){
     const dx=(input.u-.5)*(world.width/world.height), dz=input.v-.5;
     const want=Math.atan2(dx,-dz);
     const intensity=clamp(Math.hypot(dx,dz)*13,0,1);
@@ -648,20 +643,24 @@ function stepFlight(dt){
   const threat=Math.max(surface(ahead[0],ahead[2])+9-ahead[1],surface(near[0],near[2])+7-near[1]);
   ship.low=threat>0 || ship.clearance<12;
   const requestedPitch=clamp(vertical,-1,1)*.47;
-  const wantPitch=Math.max(requestedPitch,ship.low ? clamp(threat*.05+.18,.20,.72) : -.54);
+  const protect=tuning.protect && ship.low;
+  const wantPitch=Math.max(requestedPitch+tuning.stall,protect ? clamp(threat*.05+.18,.20,.72) : -.69);
   const oldPitch=ship.pitch;
-  ship.pitch=mix(ship.pitch,wantPitch,Math.min(1,dt*(ship.low?5.5:2.8)));
+  ship.pitch=mix(ship.pitch,wantPitch,Math.min(1,dt*(protect?5.5:tuning.response)));
   ship.pull=(ship.pitch-oldPitch)/Math.max(dt,.001);
-  ship.load=mix(ship.load,clamp(1+ship.pull*ship.speed*.037+Math.abs(ship.bank)*1.55,-1.9,8.9),dt*4);
-  ship.yaw=started ? ship.yaw+steer*dt*(ship.boost?.74:1.05) : .035+.052*Math.sin(clock*.52);
-  ship.bank=mix(ship.bank,started ? -steer*.66 : .10+.12*Math.sin(clock*.6),dt*3.7);
+  ship.load=mix(ship.load,clamp(1+ship.pull*ship.speed*tuning.gain+Math.abs(ship.bank)*1.55,-1.9,8.9),dt*4);
+  ship.yaw=started ? ship.yaw+steer*dt*(ship.boost?.74:1.05)*tuning.turn : .035+.052*Math.sin(clock*.52);
+  ship.bank=mix(ship.bank,started ? -steer*.66 : .10+.12*Math.sin(clock*.6),dt*tuning.roll);
   if(ship.rollRemaining){
     ship.rollRemaining=Math.max(0,ship.rollRemaining-dt*7.8);
     ship.roll=ship.rollRemaining?(TAU-ship.rollRemaining)*ship.rollDir:0;
   }
-  ship.speed=mix(ship.speed,(ship.boost?73:38)-ship.pitch*9,dt*(ship.boost?1.15:1.55));
+  ship.speed=mix(ship.speed,(ship.boost?73:tuning.cruise)*tuning.power-ship.pitch*9,dt*(ship.boost?1.15:1.55)*tuning.accel);
   if(started || clock<3.0) ship.p=add(ship.p,mul(frameAxes(ship.yaw,ship.pitch,0).f,ship.speed*dt*(started?1:.12)));
-  ship.p[1]=clamp(ship.p[1],surface(ship.p[0],ship.p[2])+4.5,235);
+  const floor=surface(ship.p[0],ship.p[2]);
+  if(tuning.protect) ship.p[1]=clamp(ship.p[1],floor+4.5,235);
+  else if(ship.p[1]<=floor+.75) game.crash(floor);
+  else ship.p[1]=Math.min(ship.p[1],235);
   ship.climbRate=mix(ship.climbRate,(ship.p[1]-previousAltitude)/dt,Math.min(1,dt*5));
   let changed=false;
   for(let i=0;i<engineSlots.length;i++){
@@ -753,7 +752,7 @@ function frustum(p,axes,base,tip,r1,r2,color,opacity=1){
   }
 }
 function jetGeometry(){
-  if(cameraMode===2 && blendTime>.81) return;
+  if(ship.hp<=0 || (cameraMode===2 && blendTime>.81)) return;
   const axes=frameAxes(ship.yaw,ship.pitch,ship.bank+ship.roll);
 
   drawMesh(hull,ship.p,axes);
@@ -775,29 +774,21 @@ function jetGeometry(){
     drawMesh(missileHull,p,axes,.87);
   });
 }
-function spawn(p,v,life,size,style,seed=Math.random()){
-  if(particles.length>=330) particles.shift();
-  particles.push({p:[...p],v:[...v],age:0,life,size,style,seed});
+const particlePool=[];
+function spawn(p,v,life,size,style,seed=game.random()){
+  const item=particles.length>=360?particles.shift():particlePool.pop()||{p:V(),v:V()};
+  for(let i=0;i<3;i++){item.p[i]=p[i];item.v[i]=v[i];}
+  item.age=0;item.life=life;item.size=size;item.style=style;item.seed=seed;
+  particles.push(item);
 }
-function fire(){
-  if(!started || clock-lastLaunch<.14) return;
-  const i=engineSlots.findIndex(t=>t===0);
-  if(i<0) return;
-  lastLaunch=clock;
-  engineSlots[i]=3.6;
-  syncRack();
-  const axes=frameAxes(ship.yaw,ship.pitch,ship.bank+ship.roll);
-  const p=localToWorld(axes,ship.p,pylons[i]);
-  missiles.push({p,f:[...axes.f],age:0,smoke:0,speed:ship.speed+31});
-  cue('launch');
-}
+function fire(){game.launch();}
 function impact(p,isWater){
   marks.push({p:[...p],water:isWater,age:0,life:isWater?3.1:16});
   if(marks.length>12) marks.shift();
   spawn(add(p,V(0,1,0)),V(0,0,0),.67,7.1,isWater?'white':'flash');
   spawn(add(p,V(0,.8,0)),V(),1.15,15.9,isWater?'wave':'shock');
   for(let i=0;i<(isWater?31:41);i++){
-    const a=Math.random()*TAU, s=Math.random(), k=Math.random();
+    const a=game.random()*TAU, s=game.random(), k=game.random();
     const offset=V(Math.cos(a),0,Math.sin(a));
     const v=add(mul(offset,3+k*20),V(0,5+s*29,0));
     spawn(add(p,V(0,1+s,0)),v,.5+k*1.02, .75+s*1.5,isWater?'spray':'ember');
@@ -809,32 +800,7 @@ function impact(p,isWater){
   cue(isWater?'splash':'impact');
 }
 function updateEffects(dt){
-  for(let i=missiles.length-1;i>=0;i--){
-    const m=missiles[i];
-    m.age+=dt;m.smoke+=dt;
-    m.speed=Math.min(152,m.speed+79*dt);
-    m.f=normalize(add(m.f,V(0,-dt*(m.age<.18?.87:.27),0)));
-    const p=add(m.p,mul(m.f,m.speed*dt));
-    if(m.smoke>.032){
-      m.smoke=0;
-      const exhaust=sub(m.p,mul(m.f,.68));
-      spawn(exhaust,V(.22,.05,-.4),1.45,.55,'trail');
-      spawn(exhaust,mul(m.f,-4),.20,.32,'hot');
-    }
-    const h=surface(p[0],p[2]);
-    if(p[1]<=h){
-      const a=m.p[1]-surface(m.p[0],m.p[2]);
-      const k=clamp(a/Math.max(.001,a+h-p[1]),0,1);
-      const hit=mixV(m.p,p,k);
-      hit[1]=surface(hit[0],hit[2]);
-      impact(hit,getGround(hit[0],hit[2])<=.02);
-      missiles.splice(i,1);
-    }else if(m.age>10){
-      missiles.splice(i,1);
-    }else{
-      m.p=p;
-    }
-  }
+  if(game.playing) game.updateMissiles(dt);
   const axes=frameAxes(ship.yaw,ship.pitch,ship.bank+ship.roll);
   if(started && clock-lastTrail>.030){
     lastTrail=clock;
@@ -858,9 +824,9 @@ function updateEffects(dt){
   for(let i=particles.length-1;i>=0;i--){
     const p=particles[i];
     p.age+=dt;
-    if(p.age>p.life){particles.splice(i,1);continue;}
+    if(p.age>p.life){particlePool.push(particles[i]);particles[i]=particles.at(-1);particles.pop();continue;}
     p.p=add(p.p,mul(p.v,dt));
-    if(p.style==='spray'||p.style==='ember') p.v[1]-=dt*(p.style==='spray'?27:14);
+    if(p.style==='spray'||p.style==='ember'||p.style==='debris') p.v[1]-=dt*(p.style==='spray'?27:14);
   }
   for(let i=marks.length-1;i>=0;i--){
     marks[i].age+=dt;
@@ -928,6 +894,16 @@ function effectGeometry(){
       case 'spray':color=palette.white;radius*=1.0+t*.4;break;
       case 'ember':color=t<.38?palette.white:t<.74?palette.orange:palette.flame;radius*=1-t*.79;break;
       case 'hot':color=palette.orange;radius*=1+t*2;break;
+      case 'debris':color=[.37,.31,.34];radius*=1.2;break;
+      case 'airshock':
+        for(let k=0;k<20;k++){
+          const a=k/20*TAU,b=(k+1)/20*TAU;
+          const r=radius*(.31+t*1.42),w=Math.max(.18,fade*.68);
+          const position=(angle,l)=>add(p.p,add(mul(camera.r,Math.cos(angle)*l),mul(camera.u,Math.sin(angle)*l)));
+          tri(position(a,r),position(b,r),position(a,r+w),palette.orange,fade*.72);
+          tri(position(a,r+w),position(b,r),position(b,r+w),palette.orange,fade*.72);
+        }
+        continue;
       case 'flash':color=palette.flame;radius*=.12+Math.sin(t*Math.PI)*1.05;alpha=fade*.99;inner=true;break;
       case 'white':color=[.83,.90,.89];radius*=.14+Math.sin(t*Math.PI)*.65;alpha=fade*.92;inner=true;break;
       default:
@@ -989,6 +965,7 @@ function program(vertex,fragment,uniforms){
 }
 function initialize(data){
   terrainData=data.surface;
+  game.worldReady();
   mapSize=data.size;mapPeriod=data.period;
   const common=['uEye','uRight','uUp','uForward','uLens'];
   scenery=program(quadVertex,$('#world-shader').textContent.trim(),[...common,'uField','uTime','uJet','uJetFwd','uMarks[0]']);
@@ -1017,6 +994,7 @@ function initialize(data){
   $('#launch').disabled=false;
   $('#launchLabel').textContent='START FLIGHT';
   $('#loading').hidden=true;
+  ui.ready();
   if(ready) requestAnimationFrame(loop);
 }
 function resize(){
@@ -1054,14 +1032,18 @@ function drawWorld(){
   gl.uniform4fv(scenery['uMarks[0]'],markUniforms);
   gl.drawArrays(gl.TRIANGLES,0,3);
   geometryData.length=0;
-  if(cameraMode!==2 || blendTime<=.81) drawMesh(hull,ship.p,frameAxes(ship.yaw,ship.pitch,ship.bank+ship.roll),1,.025);
+  if(ship.hp>0 && (cameraMode!==2 || blendTime<=.81)) drawMesh(hull,ship.p,frameAxes(ship.yaw,ship.pitch,ship.bank+ship.roll),1,.025);
   const outlineCount=geometryData.length/7;
   jetGeometry();
   effectGeometry();
+  game.drawGeometry();
   gl.bindVertexArray(geomVAO);
   uniforms(geometry);
   gl.bindBuffer(gl.ARRAY_BUFFER,geomBuffer);
-  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(geometryData),gl.DYNAMIC_DRAW);
+  if(geometryData.length>vertexData.length) vertexData=new Float32Array(2**Math.ceil(Math.log2(geometryData.length)));
+  vertexData.set(geometryData);
+  gl.bufferData(gl.ARRAY_BUFFER,vertexData.subarray(0,geometryData.length),gl.DYNAMIC_DRAW);
+  drawCalls=outlineCount?3:2;
   gl.depthMask(false);
   if(outlineCount) gl.drawArrays(gl.TRIANGLES,0,outlineCount);
   gl.depthMask(true);
@@ -1262,13 +1244,14 @@ function drawPanel(dt){
   ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,panel.width,panel.height);
   const target=cameraMode===2 ? ease(clamp((blendTime-.56)/.40,0,1)) : 0;
   cockpitOpacity=mix(cockpitOpacity,target,Math.min(1,dt*7));
-  if(cockpitOpacity<.015) return;
   const scale=panel.height/330;
   hudW=panel.width/scale;
   ctx.setTransform(scale,0,0,scale,0,0);
-  cockpit(cockpitOpacity);
+  if(cockpitOpacity>.015) cockpit(cockpitOpacity);
+  game.drawHud(dt);
 }
-function toggleSound(){
+function toggleSound(force){
+  const unmute=typeof force==="boolean"?force:options.muted;
   try{
     if(!sound){
       const audio=new (window.AudioContext||window.webkitAudioContext)();
@@ -1292,24 +1275,25 @@ function toggleSound(){
       const air=audio.createBufferSource();air.buffer=buffer;air.loop=true;air.connect(filter);air.start();
       sound={audio,master,motor,filter,tones,buffer,enabled:false};
     }
-    sound.enabled=!sound.enabled;
+    options.muted=!unmute;
+    sound.enabled=!options.muted;
     if(sound.enabled) sound.audio.resume().catch(()=>{});
-    $('#sound').setAttribute('aria-pressed',String(sound.enabled));
-    $('#soundLabel').textContent=sound.enabled?'SOUND ON':'SOUND OFF';
-    sound.master.gain.setTargetAtTime(sound.enabled?.48:0,sound.audio.currentTime,.06);
+    store.set('options',options);
+    ui.refresh();
+    game.refreshAudio();
   }catch(error){
     console.warn('Audio unavailable',error);
   }
 }
 function cue(type){
-  if(!sound?.enabled) return;
+  if(!sound?.enabled||options.muted) return;
   const {audio,master,buffer}=sound,t=audio.currentTime;
   const source=audio.createBufferSource(), filter=audio.createBiquadFilter(), volume=audio.createGain();
   source.buffer=buffer;
   filter.type=type==='launch'?'bandpass':'lowpass';
   filter.frequency.value=type==='launch'?740:type==='splash'?410:165;
   filter.frequency.exponentialRampToValueAtTime(type==='launch'?190:54,t+.47);
-  volume.gain.setValueAtTime(type==='launch'?.57:.87,t);
+  volume.gain.setValueAtTime((type==='launch'?.57:.87)*options.combat+.001,t);
   volume.gain.exponentialRampToValueAtTime(.001,t+(type==='launch'?.50:1.25));
   source.connect(filter);filter.connect(volume);volume.connect(master);
   source.start();source.stop(t+1.32);
@@ -1320,34 +1304,39 @@ function updateReadout(){
   $('#warn').textContent=ship.low?'PULL UP':ship.boost?'AFTERBURNER':'';
   if(sound?.enabled){
     const t=sound.audio.currentTime;
-    sound.motor.gain.setTargetAtTime(started ? (ship.boost?.30:.13) : .065,t,.12);
+    sound.motor.gain.setTargetAtTime((game.playing ? (ship.boost?.30:.13) : .065)*options.engine,t,.12);
     sound.filter.frequency.setTargetAtTime(ship.boost?330:121,t,.13);
     sound.tones.forEach((tone,i)=>tone.frequency.setTargetAtTime(31+ship.speed*.36+i*8,t,.12));
   }
 }
 function loop(now){
-  const elapsed=previous ? (now-previous)*.001:1/60;
+  const elapsed=previous ? (now-previous)*.001:STEP;
   previous=now;
-  const dt=clamp(elapsed,.0001,.085);
-  clock+=dt;
-  if(elapsed<.5){
-    frameRate=mix(frameRate,1/Math.max(.001,elapsed),Math.min(1,dt*1.55));
-    lowRateTime=frameRate<32 ? lowRateTime+dt : 0;
-    highRateTime=frameRate>56 ? highRateTime+dt : 0;
-    if(lowRateTime>2.2 && resolution>196){
-      resolution=Math.max(196,resolution-48);
-      lowRateTime=0;resize();
-    }else if(highRateTime>12 && resolution<340){
-      resolution=Math.min(340,resolution+24);
-      highRateTime=0;resize();
+  const dt=clamp(elapsed,0,.1);
+  if(elapsed<.5 && elapsed>0){
+    frameRate=mix(frameRate,1/elapsed,Math.min(1,dt*1.55));
+    game.adjustQuality(dt);
+  }
+  frameDebt+=dt;
+  while(frameDebt>=STEP){
+    frameDebt-=STEP;
+    if(game.playing || game.phase==='menu'){
+      clock+=STEP;
+      game.beforeStep(STEP);
+      stepFlight(STEP);
+      if(game.playing || game.phase==='menu') updateEffects(STEP);
+      game.afterStep(STEP);
     }
   }
-  stepFlight(dt);
-  updateEffects(dt);
-  camera=cameraAt(dt);
+  if(game.phase==='end') clock+=dt;
+  if(game.phase!=='paused'){
+    camera=cameraAt(dt);
+    camera=game.cameraEffects(camera);
+  }
   drawWorld();
   drawPanel(dt);
-  if(clock-lastReadout>.11){lastReadout=clock;updateReadout();}
+  game.present(dt);
+  if(now-lastReadout>100){lastReadout=now;updateReadout();}
   if(ready) requestAnimationFrame(loop);
 }
 function showError(error){
@@ -1359,11 +1348,12 @@ function showError(error){
   $('#launch').disabled=true;
 }
 function begin(){
+  ui.bind();
   bind();
   gl=world.getContext('webgl2',{antialias:false,alpha:false,depth:true,powerPreference:'high-performance'});
   if(!gl){showError('This flight needs a browser with WebGL 2 enabled.');return;}
   world.addEventListener('webglcontextlost',(e)=>{
-    e.preventDefault();ready=false;started=false;skybox.classList.remove('live');
+    e.preventDefault();ready=false;game.graphicsLost();
     showError('The graphics context was interrupted. Reload to resume flight.');
   });
   const source=URL.createObjectURL(new Blob([$('#terrain-worker').textContent],{type:'text/javascript'}));
@@ -1384,7 +1374,10 @@ function begin(){
   };
   worker.postMessage('generate');
 }
-begin();
 </script>
+<script src="src/config.js"></script>
+<script src="src/game.js"></script>
+<script src="src/ui.js"></script>
+<script>begin();</script>
 </body>
 </html>
