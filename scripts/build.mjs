@@ -26,6 +26,7 @@ for(const match of source.matchAll(reference)){
   previous=match.index+tag.length;
 }
 output.push(source.slice(previous));
+if(/<(?:link|script)\b[^>]*(?:src|href)="https?:/i.test(output.join(""))) throw Error("External runtime resource in standalone HTML");
 const dir=resolve(root,'dist');
 await mkdir(dir,{recursive:true});
 const licenses=await Promise.all(['src/fonts/Silkscreen-OFL.txt','src/fonts/IBM-Plex-Mono-OFL.txt'].map(read));

@@ -29,6 +29,7 @@ const store=(()=>{
 const savedOptions=store.get('options')||{};
 const options={...DEFAULT_OPTIONS,...savedOptions,keys:{...DEFAULT_KEYS,...savedOptions.keys}};
 const stats={...DEFAULT_STATS,...store.get('stats')};
+if(!Array.isArray(stats.achievements)) stats.achievements=[];
 const textFor=(en,zh)=>options.language==='zh'?zh:en;
 const formatTime=seconds=>{
   const s=Math.floor(Math.max(0,seconds));

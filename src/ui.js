@@ -199,6 +199,9 @@ const ui=(()=>{
     $('[data-cmd=flightpause]').textContent=word('Pause','暂停');
     $('[data-cmd=flightmap]').textContent=word('Map','地图');
     $('#compact-avionics').textContent=compact?word('RADAR','雷达'):word('ENGINE','引擎');
+    const instruments=[['HULL','机体'],['GUN','机炮'],['MSL','导弹'],['FUEL','燃油'],['KILLS','击毁'],['THROTTLE','油门']];
+    all('.instrument-grid > span').forEach((span,i)=>{span.textContent=pair(instruments[i]);});
+    $('#radar-module figcaption span').textContent=word('RADAR','雷达');
   }
   function changeOpt(e){
     const field=e.target,name=field.dataset.opt;

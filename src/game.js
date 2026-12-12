@@ -5,7 +5,7 @@ const game=(()=>{
   const intro=Object.freeze({p:[484,59,844],yaw:.035,pitch:.012,speed:38,bank:0,roll:0,load:1,climbRate:0,rollRemaining:0,rollDir:1,clearance:59,low:false,boost:false});
   const events=new EventTarget();
   const api={phase:'menu',run:null,actors:active,shots,wrecks,events,pointerGun:false,touchOrigin:null,looking:false,sites:[],goals:[]};
-  let serial=0, rng=0x70617472, visibility=0, qualityCooldown=0, menuCam=1, lookX=0, lookY=0, mutedTick=0;
+  let serial=0, actorId=0, rng=0x70617472, visibility=0, qualityCooldown=0, menuCam=1, lookX=0, lookY=0, mutedTick=0;
   Object.defineProperty(api,'playing',{get:()=>api.phase==='playing'});
   const emit=(name,detail)=>events.dispatchEvent(new CustomEvent(name,{detail}));
   const distance=(a,b)=>length(sub(a,b));
@@ -29,13 +29,15 @@ const game=(()=>{
   function clearRound(){
     clearInput();
     active.length=0;wrecks.length=0;
-    shotPool.push(...shots);shots.length=0;
-    missilePool.push(...missiles);missiles.length=0;
+    for(const shot of shots) recycleShot(shot);
+    shots.length=0;
+    for(const missile of missiles) recycleMissile(missile);
+    missiles.length=0;
     particlePool.push(...particles);particles.length=0;
     marks.length=0;wingTrails.forEach(t=>{t.length=0;});
     api.goals.length=0;api.run=null;
     lastLaunch=clock-10;lastTrail=lastWake=clock;
-    frameDebt=0;visibility=0;mutedTick=0;
+    frameDebt=0;visibility=0;mutedTick=0;actorId=0;
     resetPlayer();
   }
   function openSetup(view=1){
@@ -146,7 +148,7 @@ const game=(()=>{
   function safePoint(x,y,z){return V(x,clamp(Math.max(y,surface(x,z)+15),14,222),z);}
   function createActor(team,p,params={}){
     const r=api.run, count=active.filter(a=>a.alive&&a.team===team).length;
-    const id=++serial;
+    const id=++actorId;
     const title=params.title||(team==='friend'?'WING ':'BOGEY ')+String(count+1).padStart(2,'0');
     const hp=params.hp||(team==='friend'?88:100*r.profile.hp);
     const a={id,team,title,p:[...p],home:[...p],yaw:params.yaw??Math.PI+.08,bank:0,pitch:0,
@@ -238,7 +240,8 @@ const game=(()=>{
     const prey=capture||a.contact;
     const angle=a.patrol+r.time*(a.drone?.10:.16);
     if(a.drone) goal=safePoint(a.home[0]+Math.sin(angle)*24,a.home[1],a.home[2]-Math.cos(angle)*62);
-    else if(a.escort && a.pose && !prey) goal=safePoint(a.pose[0],a.pose[1],a.pose[2]);
+    else if(a.params.runner && d>56 && a.state!=='EVADE' && life>.26) goal=a.params.runner;
+    else if(a.escort && a.pose && (d>92||!prey)) goal=safePoint(a.pose[0],a.pose[1],a.pose[2]);
     else if((a.state==='CHASE'||a.state==='ATTACK') && prey?.alive){
       goal=prey.speed?add(prey.p,mul(frameAxes(prey.yaw,prey.pitch,0).f,clamp(d*.09,5,21))):prey.p;
     }else if(a.state==='EVADE'||a.state==='RETREAT'){
@@ -357,6 +360,12 @@ const game=(()=>{
     check(ship);active.forEach(check);api.run.currentMission?.objects.forEach(check);
     return Number.isFinite(t)?{p:mixV(a,b,t),actor}:null;
   }
+  function recycleMissile(m){
+    m.owner=null;m.target=null;missilePool.push(m);
+  }
+  function recycleShot(s){
+    s.owner=null;shotPool.push(s);
+  }
   function updateMissiles(dt){
     for(let i=missiles.length-1;i>=0;i--){
       const m=missiles[i];
@@ -379,7 +388,7 @@ const game=(()=>{
         if(m.player) api.run.impact={p:hit.p,time:1.65,label:['IMPACT','已命中地面']};
       }
       if(hit||m.age>WEAPONS.missile.life){
-        missilePool.push(m);missiles[i]=missiles.at(-1);missiles.pop();
+        recycleMissile(m);missiles[i]=missiles.at(-1);missiles.pop();
       }else m.p=p;
     }
   }
@@ -393,7 +402,7 @@ const game=(()=>{
         spawn(hit.p,mul(s.dir,-7),.35,.7,'ember');
       }else if(hit && shots.length<70) spawn(hit.p,V(0,5,0),.27,.82,getGround(hit.p[0],hit.p[2])<0?'spray':'ember');
       if(hit||s.age>WEAPONS.cannon.life){
-        shotPool.push(s);shots[i]=shots.at(-1);shots.pop();
+        recycleShot(s);shots[i]=shots.at(-1);shots.pop();
       }else s.p=p;
     }
   }
@@ -505,7 +514,7 @@ const game=(()=>{
   function beforeStep(dt){
     if(!api.playing) return;
     const r=api.run;
-    ship.gunAt=Math.max(0,ship.gunAt-dt);input.keyBoost=pressed('boost');
+    ship.gunAt=Math.max(0,ship.gunAt-dt);ship.bumpAt=Math.max(0,(ship.bumpAt||0)-dt);input.keyBoost=pressed('boost');
     input.axisX=Number(pressed('right'))-Number(pressed('left'));
     input.axisY=Number(pressed('up'))-Number(pressed('down'));
     ship.throttle=clamp(ship.throttle+(Number(pressed('powerUp'))-Number(pressed('powerDown')))*dt*.42,0,1);
@@ -525,7 +534,13 @@ const game=(()=>{
     }
     resources(dt);updateLock(dt);
     if(api.pointerGun||pressed('cannon')) playerGun();
-    for(const a of active) if(a.alive) updateActor(a,dt);
+    for(const a of active) if(a.alive){
+      updateActor(a,dt);
+      if(ship.bumpAt===0 && distance(a.p,ship.p)<4.6){
+        ship.bumpAt=.9;hurt(ship,15,false);hurt(a,19,false);
+        notify(['MID-AIR CONTACT','空中擦碰'],1.35,'danger');
+      }
+    }
     updateShots(dt);damageTrail(ship,dt);
     if(ship.low && ship.clearance<10 && r.time-mutedTick>2.5){mutedTick=r.time;playCue('warning');}
     for(let i=active.length-1;i>=0;i--) if(!active[i].alive) active.splice(i,1);
@@ -551,7 +566,7 @@ const game=(()=>{
     tuning.accel=adv?.70:life<.5?.64:1;
     tuning.turn=(adv?clamp(ship.speed/39,.43,1.24):1)*(life<.25?.58:life<.5?.75:1);
     tuning.cruise=api.playing?24+ship.throttle*28-ship.gear*5:38;
-    tuning.protect=!adv||options.protect;tuning.response=adv?1.6:2.8;tuning.roll=adv?2.05:3.7;
+    tuning.advanced=adv;tuning.protect=!adv||options.protect;tuning.response=adv?1.6:2.8;tuning.roll=adv?2.05:3.7;
     tuning.stall=adv&&ship.speed<29?-(29-ship.speed)*.027:0;tuning.gain=adv?.059:.037;
     return tuning;
   }
@@ -662,7 +677,7 @@ const game=(()=>{
       const gun=type==='gun'||type==='remoteGun',launch=type==='launch',life=gun?.108:launch?.53:.88;
       const source=audio.createBufferSource(),filter=audio.createBiquadFilter();
       source.buffer=buffer;filter.type=gun||launch?'bandpass':'lowpass';filter.Q.value=gun?.74:launch?2.1:.65;
-      filter.frequency.setValueAtTime(gun?910:launch?830:type==='damage'?300:190,now);
+      filter.frequency.setValueAtTime(gun?910:launch?830:type==='damage'?300:type==='splash'?490:190,now);
       filter.frequency.exponentialRampToValueAtTime(gun?138:89,now+life*.88);
       const loud=gun?(type==='remoteGun'?.20:.47):launch?.66:.87;
       gain.gain.setValueAtTime(loud*level*options.combat+.001,now);gain.gain.exponentialRampToValueAtTime(.001,now+life);

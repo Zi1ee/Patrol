@@ -122,4 +122,4 @@ input[type=checkbox]{accent-color:var(--amber)}
   #combat-layer[data-camera=cockpit] #compact-avionics{display:block;position:absolute;right:128px;top:52px;pointer-events:auto;background:#28212cd9;border:1px solid #887164;color:#f9d1a5;padding:4px;font-size:8px}
 }
 :lang(zh-CN){--mono:"IBM Plex Mono","Microsoft YaHei",monospace;--pixel:"Silkscreen","Microsoft YaHei",monospace}
-:lang(zh-CN) .bottom:before{content:"拖动转向"}
+@media(pointer:coarse){:lang(zh-CN) .bottom:before{content:"拖动转向"}}
