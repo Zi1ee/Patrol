@@ -43,6 +43,7 @@ npm run build
 npm ci
 npm test
 npm run test:deterministic
+npm run test:resources
 npm run test:soak
 ```
 

@@ -6,6 +6,7 @@
     "build": "node scripts/build.mjs",
     "test": "node tests/browser.cjs",
     "test:deterministic": "node tests/deterministic.cjs",
+    "test:resources": "node tests/resources.cjs",
     "test:soak": "node tests/soak.cjs"
   },
   "devDependencies": {
