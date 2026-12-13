@@ -1,3 +1,7 @@
+> **[下载 Patrol 3.0 预览版（Windows x64 · 236 MiB）](https://github.com/Zi1ee/Patrol/releases/download/v3.0.0-preview.2/Patrol-3.0.0-preview.2-windows-x64.zip)** · [版本说明](https://github.com/Zi1ee/Patrol/releases/tag/v3.0.0-preview.2)
+>
+> 完整解压 ZIP，打开 `Patrol-3` 文件夹，双击 `Patrol 3.exe`。电脑需安装 Edge 或 Chrome。
+
 # Patrol 2.0 · Golden Hour
 
 在黄昏的秋季湖区自由飞行，或完成训练、参加空战、挑战逐波来袭的敌机。飞行模式保留原版的街机操控，并提供进阶物理选项。
