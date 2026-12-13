@@ -5,7 +5,8 @@ const game=(()=>{
   const intro=Object.freeze({p:[484,59,844],yaw:.035,pitch:.012,speed:38,bank:0,roll:0,load:1,climbRate:0,rollRemaining:0,rollDir:1,clearance:59,low:false,boost:false});
   const events=new EventTarget();
   const api={phase:'menu',run:null,actors:active,shots,wrecks,events,pointerGun:false,touchOrigin:null,looking:false,sites:[],goals:[]};
-  let serial=0, actorId=0, rng=0x70617472, visibility=0, qualityCooldown=0, menuCam=1, lookX=0, lookY=0, mutedTick=0;
+  let serial=0, actorId=0, rng=0x70617472, visibility=0, menuCam=1, lookX=0, lookY=0, mutedTick=0;
+  let qualityProfile=null, qualityCooldown=0, lowRateTime=0, highRateTime=0;
   Object.defineProperty(api,'playing',{get:()=>api.phase==='playing'});
   const emit=(name,detail)=>events.dispatchEvent(new CustomEvent(name,{detail}));
   const distance=(a,b)=>length(sub(a,b));
@@ -19,9 +20,8 @@ const game=(()=>{
     engineSlots.fill(0);syncRack();
   }
   function clearInput(){
-    input.lmb=input.touchBoost=input.keyBoost=false;
-    input.held=0;input.touchId=null;input.keys.clear();
-    input.active=false;input.x=input.y=input.axisX=input.axisY=0;input.u=input.v=.5;
+    input.touchBoost=false;input.touchId=null;input.keys.clear();
+    input.x=input.y=input.axisX=input.axisY=0;input.u=input.v=.5;
     api.pointerGun=false;api.touchOrigin=null;api.looking=false;
     lookX=lookY=0;
     all('#touch button').forEach(b=>b.classList.remove('active'));
@@ -510,11 +510,11 @@ const game=(()=>{
       r.lowSeconds+=dt;if(r.lowSeconds>=7) unlock('low');
     }else r.lowSeconds=Math.max(0,r.lowSeconds-dt*.4);
   }
-  const pressed=action=>input.keys.has(options.keys[action])||(action==='boost'&&options.keys.boost==='ShiftLeft'&&input.keys.has('ShiftRight'));
+  const pressed=action=>input.keys.has(options.keys[action]);
   function beforeStep(dt){
     if(!api.playing) return;
     const r=api.run;
-    ship.gunAt=Math.max(0,ship.gunAt-dt);ship.bumpAt=Math.max(0,(ship.bumpAt||0)-dt);input.keyBoost=pressed('boost');
+    ship.gunAt=Math.max(0,ship.gunAt-dt);ship.bumpAt=Math.max(0,(ship.bumpAt||0)-dt);
     input.axisX=Number(pressed('right'))-Number(pressed('left'));
     input.axisY=Number(pressed('up'))-Number(pressed('down'));
     ship.throttle=clamp(ship.throttle+(Number(pressed('powerUp'))-Number(pressed('powerDown')))*dt*.42,0,1);
@@ -570,52 +570,99 @@ const game=(()=>{
     tuning.stall=adv&&ship.speed<29?-(29-ship.speed)*.027:0;tuning.gain=adv?.059:.037;
     return tuning;
   }
-  function steerPointer(e,rect){
-    const relative=api.touchOrigin&&cameraMode!==0, radius=Math.min(rect.width,rect.height)*.24;
-    const dx=relative?(e.clientX-api.touchOrigin[0])/radius:(input.u-.5)*2.12;
-    const dy=relative?(e.clientY-api.touchOrigin[1])/radius:(input.v-.5)*2.16;
-    if(api.looking){lookX=clamp(dx,-1,1);lookY=clamp(dy,-1,1);return;}
+  function movePointer(e,touch=false){
+    const rect=skybox.getBoundingClientRect();
+    const u=clamp((e.clientX-rect.left)/rect.width,0,1),v=clamp((e.clientY-rect.top)/rect.height,0,1);
+    const relative=touch&&api.touchOrigin&&cameraMode!==0, radius=Math.min(rect.width,rect.height)*.24;
+    const dx=relative?(e.clientX-api.touchOrigin[0])/radius:(u-.5)*2.12;
+    const dy=relative?(e.clientY-api.touchOrigin[1])/radius:(v-.5)*2.16;
+    const pitchSensitivity=options.sensitivity*(options.inverted?-1:1);
+    if(!touch){
+      lookX=clamp(dx*options.sensitivity,-1,1);
+      lookY=clamp(dy*pitchSensitivity,-1,1);
+      return;
+    }
+    input.u=u;input.v=v;
     const curve=x=>Math.sign(x)*Math.pow(clamp((Math.abs(x)-.045)/.955,0,1),1.17);
-    input.x=curve(dx*options.sensitivity);input.y=curve(dy*options.sensitivity)*(options.inverted?-1:1);
+    input.x=curve(dx*options.sensitivity);input.y=curve(dy*pitchSensitivity);
   }
-  function bindKeys(){
+  const actionFor=code=>Object.keys(options.keys).find(action=>options.keys[action]===code);
+  function startInput(action,code){
+    if(action==='pause'){togglePause();return;}
+    if(input.keys.has(code)) return;
+    input.keys.add(code);
+    switch(action){
+      case 'camera':selectCamera((cameraMode+1)%3);break;
+      case 'launch':launch();break;
+      case 'cannon':playerGun();break;
+      case 'target':nextTarget();break;
+      case 'roll':requestRoll();break;
+      case 'map':togglePause();ui.open('map');break;
+      case 'radar':options.radar=!options.radar;store.set('options',options);break;
+      case 'look':api.looking=true;break;
+      case 'gear':ship.gearDown=!ship.gearDown;break;
+    }
+  }
+  function releaseInput(code){
+    input.keys.delete(code);
+    if(code===options.keys.look){api.looking=false;lookX=lookY=0;}
+  }
+  function bindControls(){
+    const interactive=e=>e.target instanceof Element&&e.target.closest('button, input, select, textarea');
+    const onFlight=e=>api.playing&&e.target instanceof Node&&skybox.contains(e.target)&&!interactive(e);
+    const claimedMouse=new Set();
+    const claim=e=>{
+      claimedMouse.add(e.button);
+      e.preventDefault();e.stopPropagation();
+    };
     window.addEventListener('keydown',e=>{
-      if(ui.rebind(e)) return;
-      if(e.code===options.keys.pause){
-        if(api.phase==='playing'||api.phase==='paused'&&ui.view==='pause'){
-          e.preventDefault();if(!e.repeat) togglePause();
-        }
+      if(ui.rebind(e,e.code)) return;
+      const action=actionFor(e.code);
+      if(action==='pause'&&(api.playing||api.phase==='paused'&&ui.view==='pause')){
+        e.preventDefault();if(!e.repeat) startInput(action,e.code);
         return;
       }
       if(!api.playing){
-        if(api.phase==='menu'&&!ui.view&&e.target.tagName!=='BUTTON'&&(e.code==='Enter'||e.code===options.keys.camera)){
+        if(api.phase==='menu'&&!ui.view&&!interactive(e)&&(e.code==='Enter'||action==='camera')){
           e.preventDefault();openSetup();
         }
         return;
       }
-      if(e.ctrlKey||e.metaKey) return;
-      const entry=Object.entries(options.keys).find(([,code])=>e.code===code);
-      const action=entry?.[0]||(e.code==='ShiftRight'&&options.keys.boost==='ShiftLeft'?'boost':null);
       if(!action) return;
-      e.preventDefault();input.keys.add(e.code);
-      if(e.repeat) return;
-      switch(action){
-        case 'camera':selectCamera((cameraMode+1)%3);break;
-        case 'launch':launch();break;
-        case 'cannon':playerGun();break;
-        case 'target':nextTarget();break;
-        case 'roll':requestRoll();break;
-        case 'map':togglePause();ui.open('map');break;
-        case 'radar':options.radar=!options.radar;store.set('options',options);break;
-        case 'look':api.looking=true;break;
-        case 'gear':ship.gearDown=!ship.gearDown;break;
-      }
+      e.preventDefault();
+      if(!e.repeat) startInput(action,e.code);
+    },true);
+    window.addEventListener('keyup',e=>releaseInput(e.code),true);
+    window.addEventListener('mousedown',e=>{
+      if(e.sourceCapabilities?.firesTouchEvents) return;
+      const code=MOUSE_CODES[e.button];
+      if(!code) return;
+      claimedMouse.delete(e.button);
+      if(ui.rebind(e,code)){claimedMouse.add(e.button);return;}
+      const action=actionFor(code);
+      const resume=action==='pause'&&api.phase==='paused'&&ui.view==='pause'&&(e.button!==0||!interactive(e));
+      if(!resume&&!onFlight(e)) return;
+      if(action||e.button>=3) claim(e);
+      if(action) startInput(action,code);
+    },true);
+    window.addEventListener('mouseup',e=>{
+      if(e.sourceCapabilities?.firesTouchEvents) return;
+      releaseInput(MOUSE_CODES[e.button]);
+      if(claimedMouse.has(e.button)) claim(e);
+    },true);
+    window.addEventListener('auxclick',e=>{
+      if(claimedMouse.has(e.button)||onFlight(e)&&e.button>=3) claim(e);
+    },true);
+    window.addEventListener('click',e=>{
+      if(e.detail!==0&&!e.sourceCapabilities?.firesTouchEvents&&claimedMouse.has(e.button)) claim(e);
+    },true);
+    window.addEventListener('contextmenu',e=>{
+      if(claimedMouse.has(e.button)||onFlight(e)) e.preventDefault();
+    },true);
+    skybox.addEventListener('mousemove',e=>{
+      if(api.looking&&onFlight(e)) movePointer(e);
     });
-    window.addEventListener('keyup',e=>{
-      input.keys.delete(e.code);
-      if(e.code===options.keys.look){api.looking=false;lookX=lookY=0;}
-    });
-    window.addEventListener('blur',clearInput);
+    window.addEventListener('blur',()=>{claimedMouse.clear();clearInput();});
     document.addEventListener('visibilitychange',()=>{if(document.hidden){clearInput();if(api.playing)togglePause();}});
     window.addEventListener('pagehide',()=>{if(api.run?.time>0)saveRun();});
   }
@@ -636,18 +683,22 @@ const game=(()=>{
     return c;
   }
   function adjustQuality(dt){
-    const profile=options.quality;
-    if(profile!=='auto'){
-      if(resolution!==(QUALITY[profile]||340)){resolution=QUALITY[profile]||340;resize();}
+    const profile=Object.hasOwn(QUALITY,options.quality)?options.quality:'auto';
+    if(profile!==qualityProfile){
+      qualityProfile=profile;
+      resolution=QUALITY[profile];
+      qualityCooldown=0;lowRateTime=0;highRateTime=0;
+      resize();
       return;
     }
+    if(profile!=='auto') return;
     qualityCooldown=Math.max(0,qualityCooldown-dt);
-    lowRateTime=frameRate<37?lowRateTime+dt:0;
-    highRateTime=frameRate>58?highRateTime+dt:0;
+    lowRateTime=frameRate<50?lowRateTime+dt:0;
+    highRateTime=frameRate>=58?highRateTime+dt:0;
     if(!qualityCooldown && lowRateTime>1.45 && resolution>172){
-      resolution=Math.max(172,resolution-42);qualityCooldown=2;lowRateTime=0;resize();
-    }else if(!qualityCooldown && highRateTime>10 && resolution<340){
-      resolution=Math.min(340,resolution+24);qualityCooldown=4;highRateTime=0;resize();
+      resolution=Math.max(172,resolution-64);qualityCooldown=2;lowRateTime=0;resize();
+    }else if(!qualityCooldown && highRateTime>5 && resolution<QUALITY.high){
+      resolution=Math.min(QUALITY.high,resolution+48);qualityCooldown=4;highRateTime=0;resize();
     }
   }
   function refreshAudio(){
@@ -816,6 +867,6 @@ const game=(()=>{
   resetPlayer();
   return Object.assign(api,{random,clearInput,openSetup,startRound,menu,restart,togglePause,finish,saveRun,worldReady,
     createActor,spawnGroup,enemies,nextTarget,launch,updateMissiles,hurt,crash,notify,playCue,burst,
-    flightTuning,steerPointer,bindKeys,cameraEffects,adjustQuality,refreshAudio,graphicsLost,drawGeometry,
+    flightTuning,movePointer,bindControls,cameraEffects,adjustQuality,refreshAudio,graphicsLost,drawGeometry,
     drawHud,renderRadar,screen,tapGun:playerGun,present:dt=>ui.update(dt),beforeStep,afterStep,safePoint,pressed,screenCount:()=>visibility});
 })();

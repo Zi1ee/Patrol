@@ -37,6 +37,11 @@ async function view(mode){
   await until('cameraMode==='+mode+' && blendTime>=1 && (cameraMode!==2||cockpitOpacity>.94)');
 }
 async function center(){await page.mouse.move(720,447);}
+async function fireMissile(){await page.mouse.click(720,447,{button:'right'});}
+async function sideClick(cdp,button,x=720,y=447){
+  await cdp.send('Input.dispatchMouseEvent',{type:'mousePressed',button,buttons:button==='back'?8:16,x,y,clickCount:1});
+  await cdp.send('Input.dispatchMouseEvent',{type:'mouseReleased',button,buttons:0,x,y,clickCount:1});
+}
 function addErrorListeners(p){
   p.on('pageerror',error=>errors.push(error.stack||String(error)));
   p.on('console',message=>{if(message.type()==='error') errors.push(message.text());});
@@ -105,6 +110,12 @@ async function extended(file){
   await page.locator('#patrol-dialog [data-cmd=settings]').click();
   await page.locator('[data-tab=graphics]').click();
   await page.locator('[data-opt=day]').selectOption('night');
+  await page.locator('[data-opt=quality]').selectOption('fullhd');
+  await until('resolution===1080 && world.height===1080 && panel.height===1080');
+  const viewport=page.viewportSize();
+  await page.setViewportSize({width:1920,height:900});
+  await until('world.width>2560 && world.height===1080 && panel.height===1080');
+  await page.setViewportSize(viewport);
   await page.locator('[data-opt=quality]').selectOption('low');
   await until('resolution===196 && world.height===196');
   await page.locator('[data-opt=weather]').selectOption('storm');
@@ -113,6 +124,21 @@ async function extended(file){
   await page.locator('[data-opt=muted]').uncheck();await until("sound.audio.state==='running'");
   await page.locator('[data-opt=muted]').check();
   await page.locator('[data-tab=controls]').click();
+  const desktopInput=await context.newCDPSession(page);
+  await page.locator('[data-bind=cannon]').click();
+  const bindBox=await page.locator('[data-bind=cannon]').boundingBox();
+  const bindAt=[bindBox.x+bindBox.width/2,bindBox.y+bindBox.height/2];
+  await page.mouse.click(...bindAt,{button:'right'});
+  await until("options.keys.cannon==='Mouse2' && options.keys.launch==='Mouse0'");
+  await page.locator('[data-bind=cannon]').click();
+  await page.mouse.click(...bindAt);
+  await until("options.keys.cannon==='Mouse0' && options.keys.launch==='Mouse2'");
+  await page.locator('[data-bind=roll]').click();
+  await sideClick(desktopInput,'back',...bindAt);
+  await until("options.keys.roll==='Mouse3'");
+  await page.locator('[data-bind=gear]').click();
+  await sideClick(desktopInput,'forward',...bindAt);
+  await until("options.keys.gear==='Mouse4'");
   await page.locator('[data-bind=cannon]').click();
   await page.keyboard.press('KeyC');await until("options.keys.cannon==='KeyC'");
   await page.locator('[data-tab=flight]').click();
@@ -120,11 +146,11 @@ async function extended(file){
   assert.equal(await page.locator('#dialog-title').textContent(),'设置');
   await page.locator('[data-opt=flight]').selectOption('advanced');
   await page.locator('[data-opt=protect]').uncheck();
-  await evaluate(()=>{ui.close();game.togglePause();wingTrails.forEach(t=>{t.length=0;});particles.length=0;ship.p=V(484,65,844);ship.yaw=.01;ship.pitch=0;input.active=true;});
+  await evaluate(()=>{ui.close();game.togglePause();wingTrails.forEach(t=>{t.length=0;});particles.length=0;ship.p=V(484,65,844);ship.yaw=.01;ship.pitch=0;});
   await until('patrolWorld.env.night>.9 && patrolWorld.env.rain>.9');
   await snap('night-storm');
   await evaluate(()=>{options.weather='clear';options.quality='high';options.debug=false;});
-  await until("patrolWorld.env.rain===0 && world.height===340");
+  await until("patrolWorld.env.rain===0 && world.height===QUALITY.high && panel.height===QUALITY.high");
   await page.waitForTimeout(220);await snap('14-night-flight');
   await evaluate(()=>{ship.p=V(484,1,840);ship.pitch=-.3;});
   await until("game.phase==='end' && !game.run.finish.won");
@@ -136,9 +162,24 @@ async function extended(file){
   assert.equal(await evaluate(()=>options.language),'zh');
   assert.equal(await evaluate(()=>options.flight),'advanced');
   assert.equal(await evaluate(()=>options.keys.cannon),'KeyC');
+  assert.equal(await evaluate(()=>options.keys.roll),'Mouse3');
+  assert.equal(await evaluate(()=>options.keys.gear),'Mouse4');
   assert.ok(await evaluate(()=>stats.achievements.includes('flight')));
   await start('free');
   await until('game.run.time>.15');
+  await evaluate(()=>{history.pushState({},'', '#before-flight');history.pushState({},'', '#in-flight');});
+  await sideClick(desktopInput,'back');await until('ship.rollRemaining>0');
+  await sideClick(desktopInput,'forward');await until('ship.gearDown');
+  assert.equal(await evaluate(()=>location.hash),'#in-flight');
+  await page.locator('[data-cmd=flightpause]').click();
+  await page.locator('#patrol-dialog [data-cmd=settings]').click();
+  await page.locator('[data-tab=controls]').click();
+  await page.locator('[data-bind=boost]').click();
+  await page.keyboard.press('Escape');
+  assert.equal(await evaluate(()=>options.keys.boost),'ControlLeft');
+  await page.locator('[data-cmd=resetkeys]').click();
+  assert.ok(await evaluate(()=>Object.keys(DEFAULT_KEYS).every(action=>options.keys[action]===DEFAULT_KEYS[action])));
+  await evaluate(()=>{ui.close();game.togglePause();});
   console.log('P1/P2, settings, and offline reload passed',await evaluate(glState));
 
   const mobile=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
@@ -169,7 +210,7 @@ async function extended(file){
     for(let i=0;i<60*420;i++){
       if(!game.playing)break;
       if(i%95===0){
-        input.active=true;input.x=rnd()*2-1;input.y=rnd()*1.8-.9;
+        input.x=rnd()*2-1;input.y=rnd()*1.8-.9;
         input.u=(input.x+1)*.5;input.v=(input.y+1)*.5;
         if(rnd()>.6)input.keys.add(options.keys.boost);else input.keys.delete(options.keys.boost);
         game.pointerGun=rnd()>.56;
@@ -204,25 +245,51 @@ async function main(){
   await page.goto(file);
   await until('ready || !document.querySelector("#error").hidden',18000);
   assert.equal(await evaluate(()=>ready),true,errors.join('\n'));
+  assert.equal(await evaluate(()=>getComputedStyle(document.documentElement).overscrollBehaviorX),'none');
+  assert.equal(await page.locator('[data-control=launch] kbd').textContent(),'RMB');
+  assert.equal(await page.locator('[data-control=cannon] kbd').textContent(),'LMB');
   await page.evaluate(()=>document.fonts.ready.then(()=>true));
   await snap('01-main-menu');
   await start('free');
   await center();
   await until('game.run.time>.35');
+  const heading=await evaluate(()=>ship.yaw);
+  const planeForward=await evaluate(()=>[ship.yaw,ship.pitch]);
+  await page.mouse.move(1160,350,{steps:5});
+  await page.waitForTimeout(100);
+  assert.ok(await evaluate(([yaw,pitch])=>ship.yaw===yaw&&Math.abs(ship.pitch-pitch)<.04,planeForward));
+  const forward=await evaluate(()=>camera.f);
+  await page.keyboard.down('AltLeft');
+  await page.mouse.move(1200,540,{steps:4});
+  await until('game.looking && dot(camera.f,frameAxes(ship.yaw,0,0).f)<.96');
+  assert.equal(await evaluate(()=>ship.yaw),heading);
+  assert.ok(await evaluate(f=>dot(camera.f,f)<.96,forward));
+  await page.keyboard.up('AltLeft');
+  await page.keyboard.down('d');await until('ship.yaw>.08');await page.keyboard.up('d');
+  const throttle=await evaluate(()=>ship.throttle);
+  await page.keyboard.down('1');await until('ship.throttle>.53');await page.keyboard.up('1');
+  assert.ok(await evaluate(()=>ship.throttle)>throttle);
   await snap('03-chase');
   await view(0);await snap('02-overhead');
   await view(2);await snap('04-cockpit');
   await view(1);await center();
-  await page.mouse.click(720,447);
+  await page.keyboard.press('r');
   await until('ship.rollRemaining>0');
-  await page.mouse.down({button:'left'});await until('ship.boost');
+  await page.keyboard.down('ControlLeft');await until('ship.boost');
+  await page.keyboard.down('w');await until('input.axisY===1 && ship.boost');await page.keyboard.up('w');
   await snap('08-afterburner');
+  await page.mouse.down({button:'left'});
+  await until('game.run.ammo<258 && ship.boost');
   await page.mouse.down({button:'right'});
   await until('missiles.length>0 && game.run.reserve===15 && ship.boost');
   await snap('10-missile-launch');
   await page.mouse.up({button:'right'});await page.mouse.up({button:'left'});
+  await page.keyboard.up('ControlLeft');
+  const remaining=await evaluate(()=>game.run.ammo);
   await until('engineSlots.every(x=>x===0)');
-  await page.keyboard.down('g');await until('game.run.ammo<260');await page.keyboard.up('g');
+  assert.equal(await evaluate(()=>game.run.ammo),remaining);
+  await page.keyboard.press('g');await until('!options.radar');
+  await page.keyboard.press('g');await until('options.radar');
   await page.keyboard.press('Escape');await until("game.phase==='paused'");
   const pauseTime=await evaluate(()=>game.run.time);
   await page.waitForTimeout(250);
@@ -235,14 +302,14 @@ async function main(){
   await page.keyboard.press('Tab');await until('Boolean(game.run.target)');
   await snap('09-dogfight');
   await evaluate(()=>{
-    input.active=true;input.x=input.y=0;ship.pitch=0;ship.bank=0;
+    input.x=input.y=0;ship.pitch=0;ship.bank=0;
     const a=game.run.target;
     a.drone=true;a.speed=25;a.yaw=ship.yaw;a.p=add(ship.p,mul(frameAxes(ship.yaw,0,0).f,80));a.home=add(a.p,V(0,0,-70));a.hp=30;
   });
   await until('game.run.lockConfirmed',5000);
   await until('document.querySelector("#air-target").dataset.locked==="true"');
   await snap('12-radar-lock');
-  await page.keyboard.press('f');
+  await fireMissile();
   await until('game.run.hits>0',6500);
   await until('game.run.kills===1');
   await snap('11-airburst');
@@ -255,10 +322,10 @@ async function main(){
   await evaluate(()=>game.hurt(ship,120,false));
   await until("game.phase==='end' && !game.run.finish.won");await snap('16-defeat');
   await page.locator('[data-cmd=menu]').click();await until("game.phase==='menu'");
-  await start('training');await page.keyboard.down('ArrowLeft');
-  await until('game.run.training===1');await page.keyboard.up('ArrowLeft');
+  await start('training');await page.keyboard.down('a');
+  await until('game.run.training===1');await page.keyboard.up('a');
   await page.keyboard.press('Space');await until('game.run.training===2');
-  await page.keyboard.down('Shift');await until('game.run.training>=3');await page.keyboard.up('Shift');
+  await page.keyboard.down('ControlLeft');await until('game.run.training>=3');await page.keyboard.up('ControlLeft');
   await until('game.enemies().length===1');
   await center();
   await evaluate(()=>{
@@ -266,7 +333,7 @@ async function main(){
     a.home=add(a.p,V(0,0,-40));a.yaw=ship.yaw;a.hp=30;
   });
   await page.keyboard.press('Tab');await until('game.run.training===4',6500);
-  await page.keyboard.press('g');await page.keyboard.press('f');await until('game.run.training>=5');
+  await page.mouse.click(720,447);await fireMissile();await until('game.run.training>=5');
   await until("game.phase==='end' && game.run.finish.won",7000);
   await start('survival',{difficulty:'easy'});
   await until('game.run.wave===1 && game.enemies().length>=2');

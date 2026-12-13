@@ -32,7 +32,6 @@ async function main(){
           const goal=game.goals[game.run.currentMission.stage];
           const [dx,dy,dz]=sub(goal.p,ship.p);
           const yaw=Math.atan2(dx,-dz),pitch=Math.atan2(dy,Math.hypot(dx,dz));
-          input.active=true;
           input.x=clamp(nearAngle(ship.yaw,yaw)*2.15,-1,1);
           input.y=-clamp(pitch/.36,-1,1);
           clock+=STEP;game.beforeStep(STEP);stepFlight(STEP);updateEffects(STEP);game.afterStep(STEP);
@@ -43,14 +42,17 @@ async function main(){
       assert.equal(outcome.won,true);
     }
     const adaptive=await page.evaluate(()=>{
-      options.quality='auto';resolution=340;frameRate=25;
+      options.quality='high';game.adjustQuality(0);
+      options.quality='auto';game.adjustQuality(0);
+      const initial=resolution;
+      frameRate=25;
       for(let i=0;i<18;i++)game.adjustQuality(.1);
       const lower=resolution;
       frameRate=73;
       for(let i=0;i<132;i++)game.adjustQuality(.1);
-      return {lower,recovered:resolution,savedMissions:store.get('stats').missions,gl:gl.getError()};
+      return {initial,lower,recovered:resolution,savedMissions:store.get('stats').missions,gl:gl.getError()};
     });
-    assert.ok(adaptive.lower<340&&adaptive.recovered>adaptive.lower);
+    assert.ok(adaptive.lower<adaptive.initial&&adaptive.recovered>adaptive.lower);
     assert.equal(adaptive.savedMissions,2);
     assert.equal(adaptive.gl,0);
 
@@ -63,7 +65,7 @@ async function main(){
       function rnd(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/2**32;}
       for(let i=0;i<steps;i++){
         if(i%61===0){
-          input.active=true;input.x=rnd()*2-1;input.y=rnd()*2-1;
+          input.x=rnd()*2-1;input.y=rnd()*2-1;
           input.u=(input.x+1)*.5;input.v=(input.y+1)*.5;
           if(rnd()>.68)input.keys.add(options.keys.boost);else input.keys.delete(options.keys.boost);
           game.pointerGun=rnd()>.64;

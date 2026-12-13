@@ -8,7 +8,7 @@
 <style>
 :root{color-scheme:dark;--ink:#18161c;--deep:#211d26;--cream:#fff0da;--mute:#bca99e;--amber:#ffc18a;--line:#5b4a4b;--mono:"IBM Plex Mono",Consolas,monospace;--pixel:"Silkscreen","Courier New",monospace}
 *{box-sizing:border-box}
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--ink)}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior-x:none;background:var(--ink)}
 body{font:12px var(--mono);color:var(--cream);-webkit-tap-highlight-color:transparent}
 button{font:inherit;cursor:pointer;color:inherit;border:0;border-radius:0;background:none}
 button:focus-visible{outline:2px solid var(--amber);outline-offset:3px;z-index:3}
@@ -303,12 +303,12 @@ input[type=checkbox]{accent-color:var(--amber)}
   </section>
   <footer class="bottom">
     <div class="keys" aria-label="Controls">
-      <span class="key"><kbd>MOUSE</kbd><i>Steer</i></span>
-      <span class="key"><kbd>LMB</kbd><i>Roll / hold boost</i></span>
-      <span class="key"><kbd>RMB / F</kbd><i>Fire</i></span>
-      <span class="key"><kbd>SPACE</kbd><i>Change view</i></span>
-      <span class="key combat-key"><kbd>G</kbd><i>Cannon</i></span>
-      <span class="key combat-key"><kbd>TAB</kbd><i>Lock target</i></span>
+      <span class="key" data-control="flight"><kbd>W A S D</kbd><i>Fly</i></span>
+      <span class="key" data-control="boost"><kbd>LEFT CTRL</kbd><i>Boost</i></span>
+      <span class="key" data-control="launch"><kbd>RMB</kbd><i>Missile</i></span>
+      <span class="key" data-control="camera"><kbd>SPACE</kbd><i>Camera</i></span>
+      <span class="key" data-control="cannon"><kbd>LMB</kbd><i>Cannon</i></span>
+      <span class="key combat-key" data-control="target"><kbd>TAB</kbd><i>Lock target</i></span>
     </div>
     <div class="rack" aria-label="Missile rack"><label>MISSILES</label><span id="pylons" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="count">4 / 4</span></div>
   </footer>
@@ -678,12 +678,12 @@ const wrap = (a,p) => (a%p+p)%p;
 const nearAngle = (a,b) => wrap(b-a+Math.PI,TAU)-Math.PI;
 const heading = (a) => wrap(Math.round(a*180/Math.PI),360).toString().padStart(3,'0');
 const ship = {p:V(484,59,844), yaw:.035, pitch:.012, bank:0, speed:38, climbRate:0, pull:0, load:1, roll:0, rollDir:1, low:false, clearance:59, boost:false};
-const input = {x:0,y:0,u:.5,v:.5,active:false,lmb:false,held:0,touchBoost:false,touchId:null,keyBoost:false,keys:new Set()};
+const input = {x:0,y:0,u:.5,v:.5,axisX:0,axisY:0,touchBoost:false,touchId:null,keys:new Set()};
 const engineSlots = [0,0,0,0];
 const pylons = [[-2.45,-.37,-.23],[2.45,-.37,-.23],[-3.58,-.31,-1.03],[3.58,-.31,-1.03]];
 const missiles = [], particles = [], marks = [], wingTrails = [[],[]];
 const modeNames = ['overhead','chase','cockpit'];
-let ready=false, started=false, cameraMode=1, camera=null, blendFrom=null, blendTime=1, clock=0, previous=0, frameRate=60, lowRateTime=0, highRateTime=0, resolution=340;
+let ready=false, started=false, cameraMode=1, camera=null, blendFrom=null, blendTime=1, clock=0, previous=0, frameRate=60, resolution=0;
 let terrainData, mapSize=640, mapPeriod=1024, terrainTexture;
 let frameDebt=0, vertexData=new Float32Array(65536), drawCalls=0;
 const STEP=1/60;
@@ -757,7 +757,7 @@ function beginFlight(){
 }
 function requestRoll(){
   if(Math.abs(ship.roll)>.001 || ship.rollRemaining) return;
-  ship.rollDir=input.x<-.075?-1:1;
+  ship.rollDir=(game.pressed('left')||input.x<-.075)?-1:1;
   ship.rollRemaining=TAU;
 }
 function syncRack(){
@@ -769,13 +769,6 @@ function syncRack(){
   });
   $('#count').textContent=count+' / 4';
 }
-function updatePointer(event){
-  const box=skybox.getBoundingClientRect();
-  input.u=clamp((event.clientX-box.left)/box.width,0,1);
-  input.v=clamp((event.clientY-box.top)/box.height,0,1);
-  game.steerPointer(event,box);
-  input.active=true;
-}
 function bind(){
   $('#launch').addEventListener('click',start);
   $('#sound').addEventListener('click',toggleSound);
@@ -783,40 +776,24 @@ function bind(){
     if(game.playing) selectCamera(Number(button.dataset.camera));
     else if(!started && ready) game.openSetup(Number(button.dataset.camera));
   }));
-  const inControl = (e) => Boolean(e.target.closest('button, dialog, input, select'));
-  skybox.addEventListener('contextmenu',(e)=>e.preventDefault());
-  skybox.addEventListener('mousemove',(e)=>{if(game.playing && !inControl(e)) updatePointer(e);});
-  skybox.addEventListener('mousedown',(e)=>{
-    if(!game.playing || inControl(e)) return;
-    updatePointer(e);
-    if(e.button===0){input.lmb=true;input.held=0;}
-    if(e.button===2) fire();
-    if(e.button===1){game.pointerGun=true;game.tapGun();}
-    e.preventDefault();
-  });
-  window.addEventListener('mouseup',(e)=>{
-    if(e.button===1) game.pointerGun=false;
-    if(e.button!==0 || !input.lmb) return;
-    if(game.playing && input.held<.21) requestRoll();
-    input.lmb=false;
-  });
   skybox.addEventListener('pointerdown',(e)=>{
-    if(e.pointerType==='mouse' || !game.playing || inControl(e) || input.touchId!==null) return;
+    if(e.pointerType==='mouse' || !game.playing || e.target.closest('button') || input.touchId!==null) return;
     input.touchId=e.pointerId;
     game.touchOrigin=[e.clientX,e.clientY];
     skybox.setPointerCapture(e.pointerId);
-    updatePointer(e);
+    game.movePointer(e,true);
     e.preventDefault();
   });
-  skybox.addEventListener('pointermove',(e)=>{if(e.pointerId===input.touchId) updatePointer(e);});
+  skybox.addEventListener('pointermove',(e)=>{if(e.pointerId===input.touchId) game.movePointer(e,true);});
   function endTouch(e){
     if(e.pointerId!==input.touchId) return;
     input.touchId=null;
     game.touchOrigin=null;
-    if(cameraMode!==0) {input.x=input.y=0;input.active=true;}
+    input.x=input.y=0;input.u=input.v=.5;
   }
   skybox.addEventListener('pointerup',endTouch);
   skybox.addEventListener('pointercancel',endTouch);
+  skybox.addEventListener('lostpointercapture',endTouch);
   all('[data-action]').forEach(button=>{
     const action=button.dataset.action;
     if(action==='boost'||action==='cannon'){
@@ -844,27 +821,23 @@ function bind(){
       });
     }
   });
-  game.bindKeys();
-  rendererObserver=new ResizeObserver(()=>{if(gl) resize();});
+  game.bindControls();
+  rendererObserver=new ResizeObserver(()=>{if(ready) resize();});
   rendererObserver.observe(skybox);
 }
 function stepFlight(dt){
   if(started && !ship.alive) return;
   const direction=frameAxes(ship.yaw,ship.pitch,0).f;
   const previousAltitude=ship.p[1];
-  input.held=input.lmb ? input.held+dt : 0;
   const tuning=game.flightTuning();
-  ship.boost=started && tuning.power>.38 && (input.held>=.21 || input.touchBoost || input.keyBoost);
-  let steer=game.looking?0:input.x, vertical=game.looking?0:-input.y;
-  const keyX=input.axisX||0;
-  const keyY=input.axisY||0;
+  ship.boost=started && tuning.power>.38 && (input.touchBoost || game.pressed('boost'));
+  let steer=input.x, vertical=-input.y;
+  const {axisX:keyX,axisY:keyY}=input;
   if(keyX||keyY){steer=keyX;vertical=keyY;}
-  const isAuto=!started || (!input.active && !keyX && !keyY && !game.looking);
-  if(isAuto){
-    const elapsed=game.run?.time??clock;
-    steer=.235*Math.sin(elapsed*.61)+.10*Math.sin(elapsed*.23);
-    vertical=.06*Math.sin(elapsed*.38);
-  }else if(cameraMode===0 && !keyX && !keyY && !game.looking){
+  if(!started){
+    steer=.235*Math.sin(clock*.61)+.10*Math.sin(clock*.23);
+    vertical=.06*Math.sin(clock*.38);
+  }else if(cameraMode===0 && input.touchId!==null && !keyX && !keyY){
     const dx=(input.u-.5)*(world.width/world.height), dz=input.v-.5;
     const want=Math.atan2(dx,-dz);
     const intensity=clamp(Math.hypot(dx,dz)*13,0,1);
@@ -1240,6 +1213,7 @@ function initialize(data){
   gl.enable(gl.DEPTH_TEST);
   gl.disable(gl.DITHER);
   gl.depthFunc(gl.LEQUAL);
+  game.adjustQuality(0);
   resize();
   camera=cameraAt(0,true);
   drawWorld();
@@ -1251,11 +1225,16 @@ function initialize(data){
   if(ready) requestAnimationFrame(loop);
 }
 function resize(){
-  const ratio=skybox.clientWidth/Math.max(1,skybox.clientHeight);
-  const height=Math.min(resolution,Math.max(1,Math.round(1000/ratio)));
+  const viewHeight=Math.max(1,skybox.clientHeight);
+  const ratio=Math.max(1,skybox.clientWidth)/viewHeight;
+  const fullHD=options.quality==='fullhd';
+  const widthLimit=fullHD?2880:1920;
+  const heightLimit=fullHD?QUALITY.fullhd:viewHeight;
+  const maxHeight=Math.max(1,Math.min(heightLimit,Math.floor(widthLimit/ratio)));
+  const height=Math.min(resolution,maxHeight);
   const width=Math.max(1,Math.round(ratio*height));
   if(world.width!==width||world.height!==height){world.width=width;world.height=height;}
-  const panelH=Math.min(420,Math.max(1,Math.round(1200/ratio)));
+  const panelH=Math.min(Math.max(420,height),maxHeight);
   const panelW=Math.max(1,Math.round(ratio*panelH));
   if(panel.width!==panelW||panel.height!==panelH){panel.width=panelW;panel.height=panelH;}
   ctx.imageSmoothingEnabled=false;
@@ -1427,13 +1406,6 @@ function hud(){
   label('R '+Math.round(ship.clearance*FEET_PER_UNIT),cx+hudOffset,cy+38,6.8,green);
   label(engineSlots.filter(t=>t===0).length+' MSL',cx+hudOffset,cy+48,6.8,green);
   if(ship.low) label(textFor('PULL UP','请拉起'),cx,cy+34,8,'#ffbe78');
-  if(input.active && !input.touchId){
-    const x=input.u*hudW,y=input.v*hudH;
-    if(y<hudH*.70){
-      line(x-4,y,x-1,y,green,.7);line(x+1,y,x+4,y,green,.7);
-      line(x,y-4,x,y-1,green,.7);line(x,y+1,x,y+4,green,.7);
-    }
-  }
 }
 function cockpit(opacity){
   const w=hudW,h=hudH,c=w/2,wide=w>455;
@@ -1650,7 +1622,10 @@ function begin(){
 </script>
 <script>
 'use strict';
-const DEFAULT_KEYS=Object.freeze({camera:'Space',launch:'KeyF',cannon:'KeyG',target:'Tab',roll:'KeyR',boost:'ShiftLeft',powerUp:'KeyW',powerDown:'KeyS',radar:'KeyV',map:'KeyM',look:'AltLeft',gear:'KeyL',left:'ArrowLeft',right:'ArrowRight',up:'ArrowUp',down:'ArrowDown',pause:'Escape'});
+const MOUSE_CODES=Object.freeze(['Mouse0','Mouse1','Mouse2','Mouse3','Mouse4']);
+const KEY_LAYOUT=2;
+const DEFAULT_KEYS=Object.freeze({camera:'Space',launch:'Mouse2',cannon:'Mouse0',target:'Tab',roll:'KeyR',boost:'ControlLeft',powerUp:'Digit1',powerDown:'Digit2',radar:'KeyG',map:'KeyM',look:'AltLeft',gear:'KeyL',left:'KeyA',right:'KeyD',up:'KeyW',down:'KeyS',pause:'Escape'});
+const LEGACY_KEYS=Object.freeze({launch:'KeyF',cannon:'KeyG',boost:'ShiftLeft',powerUp:'KeyW',powerDown:'KeyS',radar:'KeyV',left:'ArrowLeft',right:'ArrowRight',up:'ArrowUp',down:'ArrowDown'});
 const DEFAULT_OPTIONS=Object.freeze({difficulty:'normal',language:'en',flight:'arcade',protect:true,sensitivity:1,inverted:false,quality:'auto',master:.65,engine:.7,combat:.7,muted:true,debug:false,radar:true,day:'sunset',weather:'clear',fuel:false,keys:DEFAULT_KEYS});
 const DEFAULT_STATS=Object.freeze({sorties:0,seconds:0,distance:0,kills:0,shots:0,hits:0,missions:0,score:0,survival:0,rating:0,achievements:[],wins:0});
 const DIFFICULTY=Object.freeze({
@@ -1664,7 +1639,7 @@ const WEAPONS=Object.freeze({
   missile:{reserve:16,interval:.24,reload:3.6,life:7.8,speed:157,damage:58,contact:2}
 });
 const MODES=Object.freeze(['free','training','dogfight','survival']);
-const QUALITY=Object.freeze({low:196,medium:268,high:340,auto:340});
+const QUALITY=Object.freeze({low:196,medium:400,high:640,fullhd:1080,auto:448});
 const store=(()=>{
   let memory={};
   const name='patrol.golden-hour.v2';
@@ -1678,7 +1653,18 @@ const store=(()=>{
   };
 })();
 const savedOptions=store.get('options')||{};
-const options={...DEFAULT_OPTIONS,...savedOptions,keys:{...DEFAULT_KEYS,...savedOptions.keys}};
+function changeBinding(keys,action,code){
+  const owner=Object.keys(keys).find(key=>keys[key]===code);
+  if(owner) keys[owner]=keys[action];
+  keys[action]=code;
+}
+const keys={...DEFAULT_KEYS};
+for(const action of Object.keys(keys)){
+  const saved=savedOptions.keys?.[action];
+  const oldDefault=LEGACY_KEYS[action]??DEFAULT_KEYS[action];
+  if(typeof saved==='string' && saved && (savedOptions.keyLayout===KEY_LAYOUT || saved!==oldDefault)) changeBinding(keys,action,saved);
+}
+const options={...DEFAULT_OPTIONS,...savedOptions,keyLayout:KEY_LAYOUT,keys};
 const stats={...DEFAULT_STATS,...store.get('stats')};
 if(!Array.isArray(stats.achievements)) stats.achievements=[];
 const textFor=(en,zh)=>options.language==='zh'?zh:en;
@@ -1686,13 +1672,24 @@ const formatTime=seconds=>{
   const s=Math.floor(Math.max(0,seconds));
   return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
 };
-const formatKey=code=>code.replace(/^Key/,'').replace('Arrow','').replace(/^(Shift|Alt)(Left|Right)$/,'$1');
+const MOUSE_NAMES=[['LMB','鼠标左键'],['MMB','鼠标中键'],['RMB','鼠标右键'],['Mouse 4','鼠标侧键 1'],['Mouse 5','鼠标侧键 2']];
+function formatKey(code){
+  const mouse=MOUSE_NAMES[MOUSE_CODES.indexOf(code)];
+  if(mouse) return textFor(...mouse);
+  const modifier=/^(Control|Alt|Shift)(Left|Right)$/.exec(code);
+  if(modifier){
+    const name=modifier[1]==='Control'?'Ctrl':modifier[1];
+    const side=modifier[2];
+    return textFor(side+' '+name,(side==='Left'?'左 ':'右 ')+name);
+  }
+  return code.replace(/^(Key|Digit|Arrow)/,'');
+}
 const ACHIEVEMENTS=Object.freeze({
   flight:['First Flight','首次起飞'],first:['First Confirmed Kill','首次击毁'],ace:['Ace Pilot','王牌飞行员'],
   clean:['Unscathed','无伤通关'],chain:['Double Strike','连续击毁'],survivor:['Survival Expert','生存专家'],low:['Lake Skimmer','低空飞行挑战']
 });
 const TRAINING=Object.freeze([
-  ['Steer the aircraft with your mouse or arrow keys.','移动鼠标或按方向键控制飞机。'],
+  ['Steer with the flight keys, or drag on a touch screen.','按飞行键控制飞机，触屏可拖动转向。'],
   ['Change camera view.','切换一次相机视角。'],
   ['Hold boost until the afterburner lights.','长按加力直到后燃器点亮。'],
   ['Select the drone and keep it ahead until locked.','选择无人靶机并保持机头朝向目标，直到锁定。'],
@@ -1709,7 +1706,8 @@ const game=(()=>{
   const intro=Object.freeze({p:[484,59,844],yaw:.035,pitch:.012,speed:38,bank:0,roll:0,load:1,climbRate:0,rollRemaining:0,rollDir:1,clearance:59,low:false,boost:false});
   const events=new EventTarget();
   const api={phase:'menu',run:null,actors:active,shots,wrecks,events,pointerGun:false,touchOrigin:null,looking:false,sites:[],goals:[]};
-  let serial=0, actorId=0, rng=0x70617472, visibility=0, qualityCooldown=0, menuCam=1, lookX=0, lookY=0, mutedTick=0;
+  let serial=0, actorId=0, rng=0x70617472, visibility=0, menuCam=1, lookX=0, lookY=0, mutedTick=0;
+  let qualityProfile=null, qualityCooldown=0, lowRateTime=0, highRateTime=0;
   Object.defineProperty(api,'playing',{get:()=>api.phase==='playing'});
   const emit=(name,detail)=>events.dispatchEvent(new CustomEvent(name,{detail}));
   const distance=(a,b)=>length(sub(a,b));
@@ -1723,9 +1721,8 @@ const game=(()=>{
     engineSlots.fill(0);syncRack();
   }
   function clearInput(){
-    input.lmb=input.touchBoost=input.keyBoost=false;
-    input.held=0;input.touchId=null;input.keys.clear();
-    input.active=false;input.x=input.y=input.axisX=input.axisY=0;input.u=input.v=.5;
+    input.touchBoost=false;input.touchId=null;input.keys.clear();
+    input.x=input.y=input.axisX=input.axisY=0;input.u=input.v=.5;
     api.pointerGun=false;api.touchOrigin=null;api.looking=false;
     lookX=lookY=0;
     all('#touch button').forEach(b=>b.classList.remove('active'));
@@ -2214,11 +2211,11 @@ const game=(()=>{
       r.lowSeconds+=dt;if(r.lowSeconds>=7) unlock('low');
     }else r.lowSeconds=Math.max(0,r.lowSeconds-dt*.4);
   }
-  const pressed=action=>input.keys.has(options.keys[action])||(action==='boost'&&options.keys.boost==='ShiftLeft'&&input.keys.has('ShiftRight'));
+  const pressed=action=>input.keys.has(options.keys[action]);
   function beforeStep(dt){
     if(!api.playing) return;
     const r=api.run;
-    ship.gunAt=Math.max(0,ship.gunAt-dt);ship.bumpAt=Math.max(0,(ship.bumpAt||0)-dt);input.keyBoost=pressed('boost');
+    ship.gunAt=Math.max(0,ship.gunAt-dt);ship.bumpAt=Math.max(0,(ship.bumpAt||0)-dt);
     input.axisX=Number(pressed('right'))-Number(pressed('left'));
     input.axisY=Number(pressed('up'))-Number(pressed('down'));
     ship.throttle=clamp(ship.throttle+(Number(pressed('powerUp'))-Number(pressed('powerDown')))*dt*.42,0,1);
@@ -2274,52 +2271,99 @@ const game=(()=>{
     tuning.stall=adv&&ship.speed<29?-(29-ship.speed)*.027:0;tuning.gain=adv?.059:.037;
     return tuning;
   }
-  function steerPointer(e,rect){
-    const relative=api.touchOrigin&&cameraMode!==0, radius=Math.min(rect.width,rect.height)*.24;
-    const dx=relative?(e.clientX-api.touchOrigin[0])/radius:(input.u-.5)*2.12;
-    const dy=relative?(e.clientY-api.touchOrigin[1])/radius:(input.v-.5)*2.16;
-    if(api.looking){lookX=clamp(dx,-1,1);lookY=clamp(dy,-1,1);return;}
+  function movePointer(e,touch=false){
+    const rect=skybox.getBoundingClientRect();
+    const u=clamp((e.clientX-rect.left)/rect.width,0,1),v=clamp((e.clientY-rect.top)/rect.height,0,1);
+    const relative=touch&&api.touchOrigin&&cameraMode!==0, radius=Math.min(rect.width,rect.height)*.24;
+    const dx=relative?(e.clientX-api.touchOrigin[0])/radius:(u-.5)*2.12;
+    const dy=relative?(e.clientY-api.touchOrigin[1])/radius:(v-.5)*2.16;
+    const pitchSensitivity=options.sensitivity*(options.inverted?-1:1);
+    if(!touch){
+      lookX=clamp(dx*options.sensitivity,-1,1);
+      lookY=clamp(dy*pitchSensitivity,-1,1);
+      return;
+    }
+    input.u=u;input.v=v;
     const curve=x=>Math.sign(x)*Math.pow(clamp((Math.abs(x)-.045)/.955,0,1),1.17);
-    input.x=curve(dx*options.sensitivity);input.y=curve(dy*options.sensitivity)*(options.inverted?-1:1);
+    input.x=curve(dx*options.sensitivity);input.y=curve(dy*pitchSensitivity);
   }
-  function bindKeys(){
+  const actionFor=code=>Object.keys(options.keys).find(action=>options.keys[action]===code);
+  function startInput(action,code){
+    if(action==='pause'){togglePause();return;}
+    if(input.keys.has(code)) return;
+    input.keys.add(code);
+    switch(action){
+      case 'camera':selectCamera((cameraMode+1)%3);break;
+      case 'launch':launch();break;
+      case 'cannon':playerGun();break;
+      case 'target':nextTarget();break;
+      case 'roll':requestRoll();break;
+      case 'map':togglePause();ui.open('map');break;
+      case 'radar':options.radar=!options.radar;store.set('options',options);break;
+      case 'look':api.looking=true;break;
+      case 'gear':ship.gearDown=!ship.gearDown;break;
+    }
+  }
+  function releaseInput(code){
+    input.keys.delete(code);
+    if(code===options.keys.look){api.looking=false;lookX=lookY=0;}
+  }
+  function bindControls(){
+    const interactive=e=>e.target instanceof Element&&e.target.closest('button, input, select, textarea');
+    const onFlight=e=>api.playing&&e.target instanceof Node&&skybox.contains(e.target)&&!interactive(e);
+    const claimedMouse=new Set();
+    const claim=e=>{
+      claimedMouse.add(e.button);
+      e.preventDefault();e.stopPropagation();
+    };
     window.addEventListener('keydown',e=>{
-      if(ui.rebind(e)) return;
-      if(e.code===options.keys.pause){
-        if(api.phase==='playing'||api.phase==='paused'&&ui.view==='pause'){
-          e.preventDefault();if(!e.repeat) togglePause();
-        }
+      if(ui.rebind(e,e.code)) return;
+      const action=actionFor(e.code);
+      if(action==='pause'&&(api.playing||api.phase==='paused'&&ui.view==='pause')){
+        e.preventDefault();if(!e.repeat) startInput(action,e.code);
         return;
       }
       if(!api.playing){
-        if(api.phase==='menu'&&!ui.view&&e.target.tagName!=='BUTTON'&&(e.code==='Enter'||e.code===options.keys.camera)){
+        if(api.phase==='menu'&&!ui.view&&!interactive(e)&&(e.code==='Enter'||action==='camera')){
           e.preventDefault();openSetup();
         }
         return;
       }
-      if(e.ctrlKey||e.metaKey) return;
-      const entry=Object.entries(options.keys).find(([,code])=>e.code===code);
-      const action=entry?.[0]||(e.code==='ShiftRight'&&options.keys.boost==='ShiftLeft'?'boost':null);
       if(!action) return;
-      e.preventDefault();input.keys.add(e.code);
-      if(e.repeat) return;
-      switch(action){
-        case 'camera':selectCamera((cameraMode+1)%3);break;
-        case 'launch':launch();break;
-        case 'cannon':playerGun();break;
-        case 'target':nextTarget();break;
-        case 'roll':requestRoll();break;
-        case 'map':togglePause();ui.open('map');break;
-        case 'radar':options.radar=!options.radar;store.set('options',options);break;
-        case 'look':api.looking=true;break;
-        case 'gear':ship.gearDown=!ship.gearDown;break;
-      }
+      e.preventDefault();
+      if(!e.repeat) startInput(action,e.code);
+    },true);
+    window.addEventListener('keyup',e=>releaseInput(e.code),true);
+    window.addEventListener('mousedown',e=>{
+      if(e.sourceCapabilities?.firesTouchEvents) return;
+      const code=MOUSE_CODES[e.button];
+      if(!code) return;
+      claimedMouse.delete(e.button);
+      if(ui.rebind(e,code)){claimedMouse.add(e.button);return;}
+      const action=actionFor(code);
+      const resume=action==='pause'&&api.phase==='paused'&&ui.view==='pause'&&(e.button!==0||!interactive(e));
+      if(!resume&&!onFlight(e)) return;
+      if(action||e.button>=3) claim(e);
+      if(action) startInput(action,code);
+    },true);
+    window.addEventListener('mouseup',e=>{
+      if(e.sourceCapabilities?.firesTouchEvents) return;
+      releaseInput(MOUSE_CODES[e.button]);
+      if(claimedMouse.has(e.button)) claim(e);
+    },true);
+    window.addEventListener('auxclick',e=>{
+      if(claimedMouse.has(e.button)||onFlight(e)&&e.button>=3) claim(e);
+    },true);
+    window.addEventListener('click',e=>{
+      if(e.detail!==0&&!e.sourceCapabilities?.firesTouchEvents&&claimedMouse.has(e.button)) claim(e);
+    },true);
+    window.addEventListener('contextmenu',e=>{
+      if(claimedMouse.has(e.button)||onFlight(e)) e.preventDefault();
+    },true);
+    skybox.addEventListener('mousemove',e=>{
+      if(api.looking&&onFlight(e)) movePointer(e);
     });
-    window.addEventListener('keyup',e=>{
-      input.keys.delete(e.code);
-      if(e.code===options.keys.look){api.looking=false;lookX=lookY=0;}
-    });
-    window.addEventListener('blur',clearInput);
+    window.addEventListener('blur',()=>{claimedMouse.clear();clearInput();});
     document.addEventListener('visibilitychange',()=>{if(document.hidden){clearInput();if(api.playing)togglePause();}});
     window.addEventListener('pagehide',()=>{if(api.run?.time>0)saveRun();});
   }
@@ -2340,18 +2384,22 @@ const game=(()=>{
     return c;
   }
   function adjustQuality(dt){
-    const profile=options.quality;
-    if(profile!=='auto'){
-      if(resolution!==(QUALITY[profile]||340)){resolution=QUALITY[profile]||340;resize();}
+    const profile=Object.hasOwn(QUALITY,options.quality)?options.quality:'auto';
+    if(profile!==qualityProfile){
+      qualityProfile=profile;
+      resolution=QUALITY[profile];
+      qualityCooldown=0;lowRateTime=0;highRateTime=0;
+      resize();
       return;
     }
+    if(profile!=='auto') return;
     qualityCooldown=Math.max(0,qualityCooldown-dt);
-    lowRateTime=frameRate<37?lowRateTime+dt:0;
-    highRateTime=frameRate>58?highRateTime+dt:0;
+    lowRateTime=frameRate<50?lowRateTime+dt:0;
+    highRateTime=frameRate>=58?highRateTime+dt:0;
     if(!qualityCooldown && lowRateTime>1.45 && resolution>172){
-      resolution=Math.max(172,resolution-42);qualityCooldown=2;lowRateTime=0;resize();
-    }else if(!qualityCooldown && highRateTime>10 && resolution<340){
-      resolution=Math.min(340,resolution+24);qualityCooldown=4;highRateTime=0;resize();
+      resolution=Math.max(172,resolution-64);qualityCooldown=2;lowRateTime=0;resize();
+    }else if(!qualityCooldown && highRateTime>5 && resolution<QUALITY.high){
+      resolution=Math.min(QUALITY.high,resolution+48);qualityCooldown=4;highRateTime=0;resize();
     }
   }
   function refreshAudio(){
@@ -2520,7 +2568,7 @@ const game=(()=>{
   resetPlayer();
   return Object.assign(api,{random,clearInput,openSetup,startRound,menu,restart,togglePause,finish,saveRun,worldReady,
     createActor,spawnGroup,enemies,nextTarget,launch,updateMissiles,hurt,crash,notify,playCue,burst,
-    flightTuning,steerPointer,bindKeys,cameraEffects,adjustQuality,refreshAudio,graphicsLost,drawGeometry,
+    flightTuning,movePointer,bindControls,cameraEffects,adjustQuality,refreshAudio,graphicsLost,drawGeometry,
     drawHud,renderRadar,screen,tapGun:playerGun,present:dt=>ui.update(dt),beforeStep,afterStep,safePoint,pressed,screenCount:()=>visibility});
 })();
 
@@ -2946,11 +2994,15 @@ const ui=(()=>{
       html+='<div class="options-well">'+row(word('Language','语言'),pick('language',options.language,[['en','English'],['zh','简体中文']]))+
         row(word('Flight model','飞行模型'),pick('flight',options.flight,[['arcade',word('Arcade','街机')],['advanced',word('Advanced','进阶')]]))+
         row(word('Advanced terrain assist','进阶地形保护'),check('protect',options.protect))+
-        row(word('Mouse sensitivity','鼠标灵敏度'),range('sensitivity',options.sensitivity,.4,1.8,.05))+
-        row(word('Invert pitch axis','反转俯仰轴'),check('inverted',options.inverted))+
+        row(word('Touch and free-look sensitivity','触屏与自由观察灵敏度'),range('sensitivity',options.sensitivity,.4,1.8,.05))+
+        row(word('Invert touch and free-look pitch','反转触屏与自由观察俯仰'),check('inverted',options.inverted))+
         row(word('Fuel in Free Flight','自由飞行燃油限制'),check('fuel',options.fuel))+'</div>';
     }else if(tab==='graphics'){
-      html+='<div class="options-well">'+row(word('Render quality','渲染质量'),pick('quality',options.quality,[['auto',word('Auto','自动')],['low',word('Low','低')],['medium',word('Medium','中')],['high',word('High','高')]]))+
+      const qualityChoices=[['auto',word('Auto','自动')],...[
+        ['low',word('Low','低')],['medium',word('Medium','中')],
+        ['high',word('High','高清')],['fullhd',word('Full HD','全高清')]
+      ].map(([id,title])=>[id,title+' · '+QUALITY[id]+'p'])];
+      html+='<div class="options-well">'+row(word('Render quality','渲染质量'),pick('quality',options.quality,qualityChoices))+
         row(word('Time of day','时段'),pick('day',options.day,[['sunset',word('Golden hour','黄昏')],['cycle',word('Dynamic cycle','动态循环')],['dawn',word('Dawn','清晨')],['noon',word('Noon','正午')],['night',word('Night','夜晚')]]))+
         row(word('Weather','天气'),pick('weather',options.weather,[['clear',word('Clear','晴朗')],['cycle',word('Dynamic','动态')],['fog',word('Fog','雾')],['rain',word('Rain','雨')],['storm',word('Storm','雷暴')]]))+
         row(word('Developer metrics','开发指标'),check('debug',options.debug))+'</div>';
@@ -2960,7 +3012,7 @@ const ui=(()=>{
         row(word('Engine and wind','引擎和风噪'),range('engine',options.engine,0,1,.05))+
         row(word('Combat and cues','战斗及提示'),range('combat',options.combat,0,1,.05))+'</div>';
     }else{
-      html+='<p class="modal-copy">'+word('Select a binding, then press a key. Press Escape to cancel.','选择绑定后按键。按 Escape 取消。')+'</p><div class="key-grid">'+
+      html+='<p class="modal-copy">'+word('Select a binding, then press a keyboard key or a mouse button. Press Escape to cancel.','选择一项后，按键盘键或鼠标按键，支持鼠标侧键。按 Escape 取消。')+'</p><div class="key-grid">'+
         Object.entries(fields).map(([id,label])=>'<label>'+esc(pair(label))+'<button class="bind-key" data-bind="'+id+'" type="button">'+esc(formatKey(options.keys[id]))+'</button></label>').join('')+'</div>';
     }
     return html+nav([finishButton(),...(tab==='controls'?[button('resetkeys',word('Restore defaults','恢复默认'))]:[])]);
@@ -2993,7 +3045,7 @@ const ui=(()=>{
       '<div class="trophy"><strong>'+esc(pair(name))+'</strong><span class="'+(stats.achievements.includes(k)?'earned':'')+'">'+
       (stats.achievements.includes(k)?word('Earned','已解锁'):word('Locked','未解锁'))+'</span></div>').join('')+nav([finishButton()])];
     if(page==='controls') return [word('Flight controls','操作说明'),
-      '<p class="modal-copy">'+word('Mouse to steer. Tap left mouse to roll; hold to boost. Right mouse fires a missile. On touch screens, drag from where your finger lands.','移动鼠标转向。左键短按滚转，长按加力，右键发射导弹。触屏从手指按下处拖动转向。')+'</p>'+
+      '<p class="modal-copy">'+word('Use the flight keys below to steer. Hold Free look to move the camera with your mouse. On touch screens, drag to steer and use the on-screen combat buttons.','用下方的飞行键控制飞机。按住自由观察键时，移动鼠标可调整视角。触屏设备可拖动转向，并用屏幕按钮操作武器。')+'</p>'+
       '<div class="key-grid">'+Object.entries(fields).map(([id,title])=>'<label>'+esc(pair(title))+'<kbd>'+esc(formatKey(options.keys[id]))+'</kbd></label>').join('')+'</div>'+nav([finishButton()])];
     if(page==='map') return [word('Tactical map','战术地图'),'<div class="map-layout"><canvas id="tactical-map" width="386" height="310"></canvas><div class="map-legend">'+
       [['#fff2d3','Player','玩家'],['#fa8c72','Hostile','敌机'],['#8ed7df','Friendly','友机'],['#ffe494','Objective','目标'],['#edc07c','Airfield','机场']].map(([color,en,zh])=>
@@ -3036,17 +3088,14 @@ const ui=(()=>{
       else open('pause');
     }else close();
   }
-  function rebind(e){
+  function rebind(e,code){
     if(!rebinding) return false;
     e.preventDefault();e.stopPropagation();
-    const action=rebinding,code=e.code;
-    if(!code||e.repeat) return true;
+    if(!code||code==='Unidentified'||e.repeat) return true;
+    const action=rebinding;
     rebinding='';
     if(code!=='Escape'){
-      const previous=options.keys[action];
-      const owner=Object.keys(options.keys).find(key=>options.keys[key]===code);
-      if(owner) options.keys[owner]=previous;
-      options.keys[action]=code;store.set('options',options);refresh();
+      changeBinding(options.keys,action,code);store.set('options',options);refresh();
     }
     drawDialog('[data-bind="'+action+'"]');
     return true;
@@ -3071,13 +3120,12 @@ const ui=(()=>{
       b.textContent=pair(names[b.dataset.action]);
     });
     $('#brief-nav').innerHTML=button('controls',word('CONTROLS','操作'),'subtle')+button('stats',word('RECORD','战绩'),'subtle')+button('settings',word('SETTINGS','设置'),'subtle');
-    const footer=all('.keys .key');
-    const manual=[['Mouse','鼠标','Steer','转向'],['LMB','左键','Roll / hold boost','滚转 / 长按加力']];
-    manual.forEach(([k,z,a,b],i)=>{footer[i].querySelector('kbd').textContent=word(k,z);footer[i].querySelector('i').textContent=word(a,b);});
-    ['launch','camera','cannon','target'].forEach((action,i)=>{
-      footer[i+2].querySelector('kbd').textContent=(action==='launch'?word('RMB / ','右键 / '):'')+formatKey(options.keys[action]).toUpperCase();
-      footer[i+2].querySelector('i').textContent=pair(fields[action]);
-    });
+    for(const hint of all('.keys [data-control]')){
+      const action=hint.dataset.control,flight=action==='flight';
+      const actions=flight?['up','left','down','right']:[action];
+      hint.querySelector('kbd').textContent=actions.map(key=>formatKey(options.keys[key]).toUpperCase()).join(' ');
+      hint.querySelector('i').textContent=flight?word('Fly','飞行'):pair(fields[action]);
+    }
     $('.brand small').textContent=word('LAKE DISTRICT','湖区');
     $('.eyebrow').textContent=word('Arcade flight  /  2.0','街机飞行  /  2.0');
     $('.launch h2').textContent=word('GOLDEN HOUR','黄金时刻');
@@ -3183,7 +3231,7 @@ const ui=(()=>{
       if(b.dataset.tab){tab=b.dataset.tab;drawDialog('[data-tab="'+tab+'"]');return;}
       if(b.dataset.bind){
         rebinding=b.dataset.bind;
-        all('.bind-key').forEach(n=>{n.classList.toggle('listening',n===b);n.textContent=n===b?word('Press key','等待按键'):formatKey(options.keys[n.dataset.bind]);});
+        all('.bind-key').forEach(n=>{n.classList.toggle('listening',n===b);n.textContent=n===b?word('Press key or button','按键盘或鼠标键'):formatKey(options.keys[n.dataset.bind]);});
         return;
       }
       const action=b.dataset.cmd;

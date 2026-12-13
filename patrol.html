@@ -8,7 +8,7 @@
 <style>
 :root{color-scheme:dark;--ink:#18161c;--deep:#211d26;--cream:#fff0da;--mute:#bca99e;--amber:#ffc18a;--line:#5b4a4b;--mono:"IBM Plex Mono",Consolas,monospace;--pixel:"Silkscreen","Courier New",monospace}
 *{box-sizing:border-box}
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--ink)}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior-x:none;background:var(--ink)}
 body{font:12px var(--mono);color:var(--cream);-webkit-tap-highlight-color:transparent}
 button{font:inherit;cursor:pointer;color:inherit;border:0;border-radius:0;background:none}
 button:focus-visible{outline:2px solid var(--amber);outline-offset:3px;z-index:3}
@@ -130,12 +130,12 @@ kbd{font:500 10px var(--mono);letter-spacing:.03em;color:var(--cream);padding:3p
   </section>
   <footer class="bottom">
     <div class="keys" aria-label="Controls">
-      <span class="key"><kbd>MOUSE</kbd><i>Steer</i></span>
-      <span class="key"><kbd>LMB</kbd><i>Roll / hold boost</i></span>
-      <span class="key"><kbd>RMB / F</kbd><i>Fire</i></span>
-      <span class="key"><kbd>SPACE</kbd><i>Change view</i></span>
-      <span class="key combat-key"><kbd>G</kbd><i>Cannon</i></span>
-      <span class="key combat-key"><kbd>TAB</kbd><i>Lock target</i></span>
+      <span class="key" data-control="flight"><kbd>W A S D</kbd><i>Fly</i></span>
+      <span class="key" data-control="boost"><kbd>LEFT CTRL</kbd><i>Boost</i></span>
+      <span class="key" data-control="launch"><kbd>RMB</kbd><i>Missile</i></span>
+      <span class="key" data-control="camera"><kbd>SPACE</kbd><i>Camera</i></span>
+      <span class="key" data-control="cannon"><kbd>LMB</kbd><i>Cannon</i></span>
+      <span class="key combat-key" data-control="target"><kbd>TAB</kbd><i>Lock target</i></span>
     </div>
     <div class="rack" aria-label="Missile rack"><label>MISSILES</label><span id="pylons" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="count">4 / 4</span></div>
   </footer>
@@ -505,12 +505,12 @@ const wrap = (a,p) => (a%p+p)%p;
 const nearAngle = (a,b) => wrap(b-a+Math.PI,TAU)-Math.PI;
 const heading = (a) => wrap(Math.round(a*180/Math.PI),360).toString().padStart(3,'0');
 const ship = {p:V(484,59,844), yaw:.035, pitch:.012, bank:0, speed:38, climbRate:0, pull:0, load:1, roll:0, rollDir:1, low:false, clearance:59, boost:false};
-const input = {x:0,y:0,u:.5,v:.5,active:false,lmb:false,held:0,touchBoost:false,touchId:null,keyBoost:false,keys:new Set()};
+const input = {x:0,y:0,u:.5,v:.5,axisX:0,axisY:0,touchBoost:false,touchId:null,keys:new Set()};
 const engineSlots = [0,0,0,0];
 const pylons = [[-2.45,-.37,-.23],[2.45,-.37,-.23],[-3.58,-.31,-1.03],[3.58,-.31,-1.03]];
 const missiles = [], particles = [], marks = [], wingTrails = [[],[]];
 const modeNames = ['overhead','chase','cockpit'];
-let ready=false, started=false, cameraMode=1, camera=null, blendFrom=null, blendTime=1, clock=0, previous=0, frameRate=60, lowRateTime=0, highRateTime=0, resolution=340;
+let ready=false, started=false, cameraMode=1, camera=null, blendFrom=null, blendTime=1, clock=0, previous=0, frameRate=60, resolution=0;
 let terrainData, mapSize=640, mapPeriod=1024, terrainTexture;
 let frameDebt=0, vertexData=new Float32Array(65536), drawCalls=0;
 const STEP=1/60;
@@ -584,7 +584,7 @@ function beginFlight(){
 }
 function requestRoll(){
   if(Math.abs(ship.roll)>.001 || ship.rollRemaining) return;
-  ship.rollDir=input.x<-.075?-1:1;
+  ship.rollDir=(game.pressed('left')||input.x<-.075)?-1:1;
   ship.rollRemaining=TAU;
 }
 function syncRack(){
@@ -596,13 +596,6 @@ function syncRack(){
   });
   $('#count').textContent=count+' / 4';
 }
-function updatePointer(event){
-  const box=skybox.getBoundingClientRect();
-  input.u=clamp((event.clientX-box.left)/box.width,0,1);
-  input.v=clamp((event.clientY-box.top)/box.height,0,1);
-  game.steerPointer(event,box);
-  input.active=true;
-}
 function bind(){
   $('#launch').addEventListener('click',start);
   $('#sound').addEventListener('click',toggleSound);
@@ -610,40 +603,24 @@ function bind(){
     if(game.playing) selectCamera(Number(button.dataset.camera));
     else if(!started && ready) game.openSetup(Number(button.dataset.camera));
   }));
-  const inControl = (e) => Boolean(e.target.closest('button, dialog, input, select'));
-  skybox.addEventListener('contextmenu',(e)=>e.preventDefault());
-  skybox.addEventListener('mousemove',(e)=>{if(game.playing && !inControl(e)) updatePointer(e);});
-  skybox.addEventListener('mousedown',(e)=>{
-    if(!game.playing || inControl(e)) return;
-    updatePointer(e);
-    if(e.button===0){input.lmb=true;input.held=0;}
-    if(e.button===2) fire();
-    if(e.button===1){game.pointerGun=true;game.tapGun();}
-    e.preventDefault();
-  });
-  window.addEventListener('mouseup',(e)=>{
-    if(e.button===1) game.pointerGun=false;
-    if(e.button!==0 || !input.lmb) return;
-    if(game.playing && input.held<.21) requestRoll();
-    input.lmb=false;
-  });
   skybox.addEventListener('pointerdown',(e)=>{
-    if(e.pointerType==='mouse' || !game.playing || inControl(e) || input.touchId!==null) return;
+    if(e.pointerType==='mouse' || !game.playing || e.target.closest('button') || input.touchId!==null) return;
     input.touchId=e.pointerId;
     game.touchOrigin=[e.clientX,e.clientY];
     skybox.setPointerCapture(e.pointerId);
-    updatePointer(e);
+    game.movePointer(e,true);
     e.preventDefault();
   });
-  skybox.addEventListener('pointermove',(e)=>{if(e.pointerId===input.touchId) updatePointer(e);});
+  skybox.addEventListener('pointermove',(e)=>{if(e.pointerId===input.touchId) game.movePointer(e,true);});
   function endTouch(e){
     if(e.pointerId!==input.touchId) return;
     input.touchId=null;
     game.touchOrigin=null;
-    if(cameraMode!==0) {input.x=input.y=0;input.active=true;}
+    input.x=input.y=0;input.u=input.v=.5;
   }
   skybox.addEventListener('pointerup',endTouch);
   skybox.addEventListener('pointercancel',endTouch);
+  skybox.addEventListener('lostpointercapture',endTouch);
   all('[data-action]').forEach(button=>{
     const action=button.dataset.action;
     if(action==='boost'||action==='cannon'){
@@ -671,27 +648,23 @@ function bind(){
       });
     }
   });
-  game.bindKeys();
-  rendererObserver=new ResizeObserver(()=>{if(gl) resize();});
+  game.bindControls();
+  rendererObserver=new ResizeObserver(()=>{if(ready) resize();});
   rendererObserver.observe(skybox);
 }
 function stepFlight(dt){
   if(started && !ship.alive) return;
   const direction=frameAxes(ship.yaw,ship.pitch,0).f;
   const previousAltitude=ship.p[1];
-  input.held=input.lmb ? input.held+dt : 0;
   const tuning=game.flightTuning();
-  ship.boost=started && tuning.power>.38 && (input.held>=.21 || input.touchBoost || input.keyBoost);
-  let steer=game.looking?0:input.x, vertical=game.looking?0:-input.y;
-  const keyX=input.axisX||0;
-  const keyY=input.axisY||0;
+  ship.boost=started && tuning.power>.38 && (input.touchBoost || game.pressed('boost'));
+  let steer=input.x, vertical=-input.y;
+  const {axisX:keyX,axisY:keyY}=input;
   if(keyX||keyY){steer=keyX;vertical=keyY;}
-  const isAuto=!started || (!input.active && !keyX && !keyY && !game.looking);
-  if(isAuto){
-    const elapsed=game.run?.time??clock;
-    steer=.235*Math.sin(elapsed*.61)+.10*Math.sin(elapsed*.23);
-    vertical=.06*Math.sin(elapsed*.38);
-  }else if(cameraMode===0 && !keyX && !keyY && !game.looking){
+  if(!started){
+    steer=.235*Math.sin(clock*.61)+.10*Math.sin(clock*.23);
+    vertical=.06*Math.sin(clock*.38);
+  }else if(cameraMode===0 && input.touchId!==null && !keyX && !keyY){
     const dx=(input.u-.5)*(world.width/world.height), dz=input.v-.5;
     const want=Math.atan2(dx,-dz);
     const intensity=clamp(Math.hypot(dx,dz)*13,0,1);
@@ -1067,6 +1040,7 @@ function initialize(data){
   gl.enable(gl.DEPTH_TEST);
   gl.disable(gl.DITHER);
   gl.depthFunc(gl.LEQUAL);
+  game.adjustQuality(0);
   resize();
   camera=cameraAt(0,true);
   drawWorld();
@@ -1078,11 +1052,16 @@ function initialize(data){
   if(ready) requestAnimationFrame(loop);
 }
 function resize(){
-  const ratio=skybox.clientWidth/Math.max(1,skybox.clientHeight);
-  const height=Math.min(resolution,Math.max(1,Math.round(1000/ratio)));
+  const viewHeight=Math.max(1,skybox.clientHeight);
+  const ratio=Math.max(1,skybox.clientWidth)/viewHeight;
+  const fullHD=options.quality==='fullhd';
+  const widthLimit=fullHD?2880:1920;
+  const heightLimit=fullHD?QUALITY.fullhd:viewHeight;
+  const maxHeight=Math.max(1,Math.min(heightLimit,Math.floor(widthLimit/ratio)));
+  const height=Math.min(resolution,maxHeight);
   const width=Math.max(1,Math.round(ratio*height));
   if(world.width!==width||world.height!==height){world.width=width;world.height=height;}
-  const panelH=Math.min(420,Math.max(1,Math.round(1200/ratio)));
+  const panelH=Math.min(Math.max(420,height),maxHeight);
   const panelW=Math.max(1,Math.round(ratio*panelH));
   if(panel.width!==panelW||panel.height!==panelH){panel.width=panelW;panel.height=panelH;}
   ctx.imageSmoothingEnabled=false;
@@ -1254,13 +1233,6 @@ function hud(){
   label('R '+Math.round(ship.clearance*FEET_PER_UNIT),cx+hudOffset,cy+38,6.8,green);
   label(engineSlots.filter(t=>t===0).length+' MSL',cx+hudOffset,cy+48,6.8,green);
   if(ship.low) label(textFor('PULL UP','请拉起'),cx,cy+34,8,'#ffbe78');
-  if(input.active && !input.touchId){
-    const x=input.u*hudW,y=input.v*hudH;
-    if(y<hudH*.70){
-      line(x-4,y,x-1,y,green,.7);line(x+1,y,x+4,y,green,.7);
-      line(x,y-4,x,y-1,green,.7);line(x,y+1,x,y+4,green,.7);
-    }
-  }
 }
 function cockpit(opacity){
   const w=hudW,h=hudH,c=w/2,wide=w>455;

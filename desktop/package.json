@@ -1,0 +1,34 @@
+{
+  "name": "patrol-desktop",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Patrol: Golden Hour offline flight game",
+  "productName": "Patrol",
+  "main": "main.cjs",
+  "scripts": {
+    "build": "electron-builder --win portable --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "io.github.zi1ee.patrol",
+    "directories": {
+      "output": "../dist/desktop"
+    },
+    "files": ["main.cjs"],
+    "extraResources": [
+      { "from": "../dist/Patrol.html", "to": "Patrol.html" },
+      { "from": "icon.ico", "to": "icon.ico" }
+    ],
+    "win": {
+      "icon": "icon.ico",
+      "artifactName": "Patrol.exe",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "installerIcon": "icon.ico"
+    }
+  }
+}

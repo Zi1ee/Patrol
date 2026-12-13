@@ -43,7 +43,7 @@ async function main(){
     const entropy=[random(),random(),random(),random()];
     const sample=await page.evaluate(({n,p,t})=>{
       if(game.playing){
-        input.active=true; input.x=(p[0]-.5)*1.75; input.y=(p[1]-.49)*1.25;
+        input.x=(p[0]-.5)*1.75; input.y=(p[1]-.49)*1.25;
         input.u=(input.x+1)*.5;input.v=(input.y+1)*.5;
         game.pointerGun=p[2]>.52;
         if(p[3]>.78) input.keys.add(options.keys.boost);else input.keys.delete(options.keys.boost);

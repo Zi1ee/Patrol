@@ -59,11 +59,15 @@ const ui=(()=>{
       html+='<div class="options-well">'+row(word('Language','语言'),pick('language',options.language,[['en','English'],['zh','简体中文']]))+
         row(word('Flight model','飞行模型'),pick('flight',options.flight,[['arcade',word('Arcade','街机')],['advanced',word('Advanced','进阶')]]))+
         row(word('Advanced terrain assist','进阶地形保护'),check('protect',options.protect))+
-        row(word('Mouse sensitivity','鼠标灵敏度'),range('sensitivity',options.sensitivity,.4,1.8,.05))+
-        row(word('Invert pitch axis','反转俯仰轴'),check('inverted',options.inverted))+
+        row(word('Touch and free-look sensitivity','触屏与自由观察灵敏度'),range('sensitivity',options.sensitivity,.4,1.8,.05))+
+        row(word('Invert touch and free-look pitch','反转触屏与自由观察俯仰'),check('inverted',options.inverted))+
         row(word('Fuel in Free Flight','自由飞行燃油限制'),check('fuel',options.fuel))+'</div>';
     }else if(tab==='graphics'){
-      html+='<div class="options-well">'+row(word('Render quality','渲染质量'),pick('quality',options.quality,[['auto',word('Auto','自动')],['low',word('Low','低')],['medium',word('Medium','中')],['high',word('High','高')]]))+
+      const qualityChoices=[['auto',word('Auto','自动')],...[
+        ['low',word('Low','低')],['medium',word('Medium','中')],
+        ['high',word('High','高清')],['fullhd',word('Full HD','全高清')]
+      ].map(([id,title])=>[id,title+' · '+QUALITY[id]+'p'])];
+      html+='<div class="options-well">'+row(word('Render quality','渲染质量'),pick('quality',options.quality,qualityChoices))+
         row(word('Time of day','时段'),pick('day',options.day,[['sunset',word('Golden hour','黄昏')],['cycle',word('Dynamic cycle','动态循环')],['dawn',word('Dawn','清晨')],['noon',word('Noon','正午')],['night',word('Night','夜晚')]]))+
         row(word('Weather','天气'),pick('weather',options.weather,[['clear',word('Clear','晴朗')],['cycle',word('Dynamic','动态')],['fog',word('Fog','雾')],['rain',word('Rain','雨')],['storm',word('Storm','雷暴')]]))+
         row(word('Developer metrics','开发指标'),check('debug',options.debug))+'</div>';
@@ -73,7 +77,7 @@ const ui=(()=>{
         row(word('Engine and wind','引擎和风噪'),range('engine',options.engine,0,1,.05))+
         row(word('Combat and cues','战斗及提示'),range('combat',options.combat,0,1,.05))+'</div>';
     }else{
-      html+='<p class="modal-copy">'+word('Select a binding, then press a key. Press Escape to cancel.','选择绑定后按键。按 Escape 取消。')+'</p><div class="key-grid">'+
+      html+='<p class="modal-copy">'+word('Select a binding, then press a keyboard key or a mouse button. Press Escape to cancel.','选择一项后，按键盘键或鼠标按键，支持鼠标侧键。按 Escape 取消。')+'</p><div class="key-grid">'+
         Object.entries(fields).map(([id,label])=>'<label>'+esc(pair(label))+'<button class="bind-key" data-bind="'+id+'" type="button">'+esc(formatKey(options.keys[id]))+'</button></label>').join('')+'</div>';
     }
     return html+nav([finishButton(),...(tab==='controls'?[button('resetkeys',word('Restore defaults','恢复默认'))]:[])]);
@@ -106,7 +110,7 @@ const ui=(()=>{
       '<div class="trophy"><strong>'+esc(pair(name))+'</strong><span class="'+(stats.achievements.includes(k)?'earned':'')+'">'+
       (stats.achievements.includes(k)?word('Earned','已解锁'):word('Locked','未解锁'))+'</span></div>').join('')+nav([finishButton()])];
     if(page==='controls') return [word('Flight controls','操作说明'),
-      '<p class="modal-copy">'+word('Mouse to steer. Tap left mouse to roll; hold to boost. Right mouse fires a missile. On touch screens, drag from where your finger lands.','移动鼠标转向。左键短按滚转，长按加力，右键发射导弹。触屏从手指按下处拖动转向。')+'</p>'+
+      '<p class="modal-copy">'+word('Use the flight keys below to steer. Hold Free look to move the camera with your mouse. On touch screens, drag to steer and use the on-screen combat buttons.','用下方的飞行键控制飞机。按住自由观察键时，移动鼠标可调整视角。触屏设备可拖动转向，并用屏幕按钮操作武器。')+'</p>'+
       '<div class="key-grid">'+Object.entries(fields).map(([id,title])=>'<label>'+esc(pair(title))+'<kbd>'+esc(formatKey(options.keys[id]))+'</kbd></label>').join('')+'</div>'+nav([finishButton()])];
     if(page==='map') return [word('Tactical map','战术地图'),'<div class="map-layout"><canvas id="tactical-map" width="386" height="310"></canvas><div class="map-legend">'+
       [['#fff2d3','Player','玩家'],['#fa8c72','Hostile','敌机'],['#8ed7df','Friendly','友机'],['#ffe494','Objective','目标'],['#edc07c','Airfield','机场']].map(([color,en,zh])=>
@@ -149,17 +153,14 @@ const ui=(()=>{
       else open('pause');
     }else close();
   }
-  function rebind(e){
+  function rebind(e,code){
     if(!rebinding) return false;
     e.preventDefault();e.stopPropagation();
-    const action=rebinding,code=e.code;
-    if(!code||e.repeat) return true;
+    if(!code||code==='Unidentified'||e.repeat) return true;
+    const action=rebinding;
     rebinding='';
     if(code!=='Escape'){
-      const previous=options.keys[action];
-      const owner=Object.keys(options.keys).find(key=>options.keys[key]===code);
-      if(owner) options.keys[owner]=previous;
-      options.keys[action]=code;store.set('options',options);refresh();
+      changeBinding(options.keys,action,code);store.set('options',options);refresh();
     }
     drawDialog('[data-bind="'+action+'"]');
     return true;
@@ -184,13 +185,12 @@ const ui=(()=>{
       b.textContent=pair(names[b.dataset.action]);
     });
     $('#brief-nav').innerHTML=button('controls',word('CONTROLS','操作'),'subtle')+button('stats',word('RECORD','战绩'),'subtle')+button('settings',word('SETTINGS','设置'),'subtle');
-    const footer=all('.keys .key');
-    const manual=[['Mouse','鼠标','Steer','转向'],['LMB','左键','Roll / hold boost','滚转 / 长按加力']];
-    manual.forEach(([k,z,a,b],i)=>{footer[i].querySelector('kbd').textContent=word(k,z);footer[i].querySelector('i').textContent=word(a,b);});
-    ['launch','camera','cannon','target'].forEach((action,i)=>{
-      footer[i+2].querySelector('kbd').textContent=(action==='launch'?word('RMB / ','右键 / '):'')+formatKey(options.keys[action]).toUpperCase();
-      footer[i+2].querySelector('i').textContent=pair(fields[action]);
-    });
+    for(const hint of all('.keys [data-control]')){
+      const action=hint.dataset.control,flight=action==='flight';
+      const actions=flight?['up','left','down','right']:[action];
+      hint.querySelector('kbd').textContent=actions.map(key=>formatKey(options.keys[key]).toUpperCase()).join(' ');
+      hint.querySelector('i').textContent=flight?word('Fly','飞行'):pair(fields[action]);
+    }
     $('.brand small').textContent=word('LAKE DISTRICT','湖区');
     $('.eyebrow').textContent=word('Arcade flight  /  2.0','街机飞行  /  2.0');
     $('.launch h2').textContent=word('GOLDEN HOUR','黄金时刻');
@@ -296,7 +296,7 @@ const ui=(()=>{
       if(b.dataset.tab){tab=b.dataset.tab;drawDialog('[data-tab="'+tab+'"]');return;}
       if(b.dataset.bind){
         rebinding=b.dataset.bind;
-        all('.bind-key').forEach(n=>{n.classList.toggle('listening',n===b);n.textContent=n===b?word('Press key','等待按键'):formatKey(options.keys[n.dataset.bind]);});
+        all('.bind-key').forEach(n=>{n.classList.toggle('listening',n===b);n.textContent=n===b?word('Press key or button','按键盘或鼠标键'):formatKey(options.keys[n.dataset.bind]);});
         return;
       }
       const action=b.dataset.cmd;

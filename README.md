@@ -2,7 +2,16 @@
 
 在黄昏的秋季湖区自由飞行，或完成训练、参加空战、挑战逐波来袭的敌机。飞行模式保留原版的街机操控，并提供进阶物理选项。
 
+## 下载
+
+- [Windows x64 便携版 Patrol.exe](https://github.com/Zi1ee/Patrol/releases/latest/download/Patrol.exe) — 下载后双击，在独立窗口里离线玩。
+- [浏览器离线版 Patrol.html](https://github.com/Zi1ee/Patrol/releases/latest/download/Patrol.html) — 下载后用支持 WebGL 2 的浏览器打开。
+
+桌面版和浏览器版均支持 1080p、WASD 飞行控制，以及鼠标左右键、中键和侧键的自定义绑定。
+
 ## 运行
+
+Windows 桌面版可从 `dist/desktop/win-unpacked/Patrol.exe` 启动。`dist/desktop/Patrol.exe` 是便携版，可单独复制到其他 Windows x64 电脑运行。游戏在自己的应用窗口内运行，设置和战绩保存在桌面应用中。
 
 直接用支持 WebGL 2 的浏览器打开 [dist/Patrol.html](dist/Patrol.html)，点击 **START FLIGHT**，选择模式后点击 **Launch sortie**。发布版包含代码和字体，可在断网环境中启动。首次打开时由 Web Worker 生成地形，之后的对局复用该世界。
 
@@ -12,20 +21,26 @@
 
 | 操作 | 输入 |
 | --- | --- |
-| 转向、爬升和俯冲 | 鼠标或方向键 |
-| 桶滚 | 短按左键或按 `R` |
-| 加力 | 长按左键或 `Shift` |
-| 油门 | `W` 增加，`S` 减少 |
-| 机炮 | 长按 `G` 或鼠标中键 |
+| 转向、爬升和俯冲 | `A` 左转、`D` 右转、`W` 爬升、`S` 俯冲 |
+| 桶滚 | `R` |
+| 加力 | 按住左 `Ctrl` |
+| 油门 | `1` 增加，`2` 减少 |
+| 机炮 | 按住鼠标左键 |
 | 选定目标 | `Tab`，将目标保持在机头前方直到锁定 |
-| 发射导弹 | 右键或 `F` |
+| 发射导弹 | 鼠标右键 |
 | 切换视角 | `Space`，或点击画面右上的按钮 |
-| 雷达和战术地图 | `V` 切换雷达，`M` 打开战术地图 |
-| 自由观察 | 按住 `Alt` 移动鼠标 |
+| 雷达和战术地图 | `G` 切换雷达，`M` 打开战术地图 |
+| 自由观察 | 按住左 `Alt` 移动鼠标 |
 | 起落架 | `L` |
 | 暂停 | `Esc` |
 
-触屏设备以手指按下处为转向中心，使用屏幕上的滚转、加力、机炮、锁定及导弹按钮。设置中可切换语言、画质、天气与时段，并调整灵敏度、Y 轴、音量和按键。窄屏驾驶舱有可切换的雷达与引擎面板。
+桌面鼠标用于武器和自由观察，飞行方向由飞行键控制。进入 **设置 → 操控**，选择一个动作后即可分配键盘键、鼠标左右键、中键或两个侧键，重复绑定时交换原按键。「恢复默认」会立即应用上表，升级时会保留已有的自定义键位。
+
+触屏设备可拖动转向，使用屏幕上的滚转、加力、机炮、锁定及导弹按钮。设置中可切换语言、画质、天气与时段，并调整触屏和自由观察的灵敏度及 Y 轴。窄屏驾驶舱有可切换的雷达与引擎面板。
+
+在 **Settings → Graphics → Render quality** 可选择 **Full HD · 1080p**。16:9 游戏区域的场景和驾驶舱都按 1920 × 1080 渲染，其他窗口比例会适配画面。**High · 640p** 和 **Auto** 适合优先考虑帧率的设备。
+
+如果在 Edge 中按住右键拖动会跳离游戏，可以在地址栏打开 `edge://settings/appearance/browserBehavior/mouseGestures`，关闭 **启用鼠标手势**。也可以在游戏的操控设置中把导弹发射绑到键盘键。
 
 ## 源码与构建
 
@@ -36,6 +51,16 @@ npm run build
 ```
 
 脚本内联本地 CSS、JavaScript、字体及字体许可，生成 `dist/Patrol.html`。定义新任务时可复用 `src/missions.js` 中的关卡数据、目标判定与奖励规则。
+
+在 Windows 上运行以下命令可重新打包桌面版并创建桌面快捷方式。
+
+```powershell
+npm ci --prefix desktop
+npm run build:desktop
+.\scripts\create-desktop-shortcut.ps1
+```
+
+运行 `npm run test:desktop` 可以验证打包后的桌面应用、离线飞行和设置保存。
 
 ## 浏览器测试
 

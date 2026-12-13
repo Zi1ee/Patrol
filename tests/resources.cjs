@@ -28,7 +28,7 @@ async function main(){
       const fresh=await page.evaluate(()=>({actors:game.actors.length,bullets:game.shots.length,missiles:missiles.length,wrecks:game.wrecks.length}));
       assert.deepEqual(fresh,{actors:8,bullets:0,missiles:0,wrecks:0});
       await page.evaluate(()=>{
-        input.active=true;input.x=input.y=0;game.pointerGun=true;game.nextTarget();game.launch();
+        input.x=input.y=0;game.pointerGun=true;game.nextTarget();game.launch();
         for(let i=0;i<80;i++){
           clock+=STEP;game.beforeStep(STEP);stepFlight(STEP);updateEffects(STEP);game.afterStep(STEP);
         }
