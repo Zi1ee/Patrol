@@ -79,15 +79,17 @@ kbd{font:500 10px var(--mono);letter-spacing:.03em;color:var(--cream);padding:3p
 <link rel="stylesheet" href="src/type.css">
 <link rel="stylesheet" href="src/patrol2.css">
 <link rel="stylesheet" href="src/flightdeck.css">
+<link rel="stylesheet" href="src/home-menu.css">
 </head>
 <body>
-<main id="app">
+<main id="app" class="home">
   <header class="topbar">
     <div class="brand">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 1h2v5h1v5l8 6v3l-8-3v3l3 2v1h-4l-1-1-1 1H7v-1l3-2v-3l-8 3v-3l8-6V6h1z"/></svg>
       <b>PATROL</b><small>LAKE DISTRICT</small>
     </div>
     <div class="tools">
+      <button id="pilot-name" type="button" data-cmd="account" aria-haspopup="dialog" hidden></button>
       <button id="sound" type="button" aria-pressed="false" aria-label="Toggle sound">
         <span class="sound" aria-hidden="true">
           <svg viewBox="0 0 18 16"><path d="M1 6v4h3l4 3V3L4 6z"/><path class="off" d="m11 6 5 5m0-5-5 5"/><path class="on" d="M11 5q4 3 0 6m2-9q6 6 0 12"/></svg>
@@ -106,12 +108,20 @@ kbd{font:500 10px var(--mono);letter-spacing:.03em;color:var(--cream);padding:3p
         <h1>PATROL</h1>
         <h2>GOLDEN HOUR</h2>
         <p class="desc">Take a sunset flight over the autumn lakes.</p>
-        <button id="launch" type="button" disabled>
-          <span id="launchLabel">BUILDING TERRAIN</span>
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7 2h2v2h2v2h2v4h-2v2H9v2H7v-2h2v-2h2V9H2V7h9V6H9V4H7z"/></svg>
-        </button>
         <div id="loading" role="progressbar" aria-label="Terrain generation" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
         <p id="error" hidden role="alert"></p>
+      </div>
+      <div id="home-stack">
+        <div id="pilot-card" hidden></div>
+        <nav id="brief-nav" aria-label="Main menu">
+          <button id="launch" type="button" disabled><span id="launchLabel">BUILDING TERRAIN</span></button>
+          <div id="home-routes"></div>
+        </nav>
+        <div id="home-scroll">
+          <button type="button" id="home-up" tabindex="-1" aria-label="Previous entry"></button>
+          <span aria-hidden="true"><b id="home-current"></b><b id="home-count"></b></span>
+          <button type="button" id="home-down" tabindex="-1" aria-label="Next entry"></button>
+        </div>
       </div>
     </div>
     <div class="readout" aria-hidden="true"><strong id="telemetry"></strong><span id="flightStatus"></span><span id="warn"></span></div>
@@ -799,13 +809,13 @@ function frustum(p,axes,base,tip,r1,r2,color,opacity=1){
     tri(u,v,w,color,opacity);tri(u,w,s,color,opacity);
   }
 }
-function jetGeometry(){
+function jetGeometry(model){
   if(ship.hp<=0 || (cameraMode===2 && blendTime>.81)) return;
   const axes=frameAxes(ship.yaw,ship.pitch,ship.bank+ship.roll);
 
-  const tint=game.run?game.run.build?.tint:loadout.skins[account.inventory?.hangar.skin];
-  drawMesh(hull,ship.p,axes,1,0,tint?.[0]);
-  patrolWorld.movingParts(axes);
+  const tint=model.tint;
+  drawMesh(model.mesh,ship.p,axes);
+  patrolWorld.movingParts(axes,model);
   for(const side of [-1,1]){
     const p=localToWorld(axes,ship.p,V(side*1.01,-.12,0));
     const flicker=.5+.5*Math.sin(clock*42+side*13)+.13*Math.sin(clock*71);
@@ -1129,9 +1139,10 @@ function drawWorld(){
   gl.uniform4fv(scenery['uMarks[0]'],markUniforms);
   gl.drawArrays(gl.TRIANGLES,0,3);
   geometryData.length=0;
-  if(ship.hp>0 && (cameraMode!==2 || blendTime<=.81)) drawMesh(hull,ship.p,frameAxes(ship.yaw,ship.pitch,ship.bank+ship.roll),1,.025);
+  const model=playerAirframes.current();
+  if(ship.hp>0 && (cameraMode!==2 || blendTime<=.81)) drawMesh(model.mesh,ship.p,frameAxes(ship.yaw,ship.pitch,ship.bank+ship.roll),1,.025);
   const outlineCount=geometryData.length/7;
-  jetGeometry();
+  jetGeometry(model);
   effectGeometry();
   game.drawGeometry();
   gl.bindVertexArray(geomVAO);
@@ -1348,7 +1359,7 @@ function drawPanel(dt){
   if(cockpitOpacity>.015) cockpit(cockpitOpacity);
   game.drawHud(dt);
 }
-function toggleSound(force){
+function toggleSound(force,activateOnly=false){
   const unmute=typeof force==="boolean"?force:options.muted;
   try{
     if(!sound){
@@ -1376,8 +1387,10 @@ function toggleSound(force){
     options.muted=!unmute;
     sound.enabled=!options.muted;
     if(sound.enabled) sound.audio.resume().catch(()=>{});
-    store.set('options',options);
-    ui.refresh();
+    if(!activateOnly){
+      store.set('options',options);
+      ui.refresh();
+    }
     game.refreshAudio();
   }catch(error){
     console.warn('Audio unavailable',error);
@@ -1491,6 +1504,7 @@ function begin(){
 <script src="src/catalog.js"></script>
 <script src="src/item-art.js"></script>
 <script src="src/loadout.js"></script>
+<script src="src/airframes.js"></script>
 <script src="src/tutorial.js"></script>
 <script src="src/replay.js"></script>
 <script src="src/game.js"></script>
@@ -1499,6 +1513,7 @@ function begin(){
 <script src="src/survival.js"></script>
 <script src="src/flightdeck.js"></script>
 <script src="src/world.js"></script>
+<script src="src/home-menu.js"></script>
 <script src="src/ui.js"></script>
 <script src="src/account.js"></script>
 <script src="src/hangar.js"></script>

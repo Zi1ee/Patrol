@@ -1,6 +1,6 @@
 {
   "name": "patrol-golden-hour",
-  "version": "3.0.0-preview.1",
+  "version": "3.0.0-preview.3",
   "private": true,
   "scripts": {
     "build": "node scripts/build.mjs",

@@ -1,0 +1,117 @@
+/* Golden hour / title only. Keep the real sky, the scene frame and the flight HUD. */
+#app.home{grid-template-rows:57px minmax(0,1fr) 0}
+#app.home :is(.bottom,.views,#sound),#app:not(.home) #pilot-name{display:none}
+#pilot-name{color:var(--cream);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:9px 0}
+#pilot-name:is(:hover,:focus-visible){color:var(--amber);text-decoration:underline;text-underline-offset:4px}
+#opening{
+  --line-height:clamp(37px,5.4vh,52px);
+  --rows:5;--gutter:clamp(24px,6.3vw,104px);
+  flex-direction:column;align-items:flex-start;justify-content:space-evenly;
+  padding:clamp(24px,4.5vh,55px) var(--gutter) clamp(26px,5.3vh,70px);
+}
+#opening .launch{padding:0;transform:none}
+#opening .launch h1{font-size:min(9.3vw,14vh,150px)}
+#opening .launch .desc{max-width:min(50ch,82vw);margin:0}
+#home-stack{
+  width:min(332px,100%);display:grid;grid-template-columns:minmax(0,1fr) 36px;
+  column-gap:8px;align-items:stretch;
+  font-family:var(--mono);
+}
+#home-stack #pilot-card:not([hidden]){
+  grid-column:1/-1;margin:0 0 9px;padding:0 2px 7px;
+  border:none;border-bottom:1px solid #f5ceb975;box-shadow:none;
+  background:none;width:100%;max-width:100%;display:flex;flex-wrap:wrap;gap:4px 10px;
+  color:var(--cream);text-shadow:1px 1px 2px #160f1f;
+}
+#home-stack #pilot-card>.item-art{width:29px;height:29px;margin-right:-4px}
+#home-stack #pilot-card b{margin-right:auto;letter-spacing:.03em}
+#home-stack #pilot-card span{display:inline-flex;align-items:center;font-weight:600}
+#home-stack #pilot-card span .item-art{width:20px;height:20px;margin:0 5px 0 0}
+#opening #brief-nav{
+  display:block;position:relative;overflow:hidden;overscroll-behavior:contain;min-width:0;
+  height:calc(var(--line-height) * var(--rows));background:linear-gradient(90deg,#1c16279c,#21172a3b 74%,transparent);
+}
+#home-routes{display:contents}
+#opening #brief-nav button{
+  position:relative;display:flex;align-items:center;gap:12px;width:100%;height:var(--line-height);
+  padding:0 12px;box-shadow:none;font-size:clamp(15px,2.12vh,20px);font-weight:650;letter-spacing:.09em;
+  color:#ffefdb;background:transparent;text-shadow:1px 2px 1px #1c0e1e;white-space:nowrap;
+  text-align:left;transition:color .08s;
+}
+#opening #brief-nav button::before{
+  content:"";width:11px;height:14px;flex:none;background:currentColor;
+  clip-path:polygon(0 0,35% 0,35% 18%,65% 18%,65% 35%,100% 35%,100% 65%,65% 65%,65% 82%,35% 82%,35% 100%,0 100%);
+  opacity:0;transform:translateX(-4px);transition:transform .1s ease-out;
+}
+/* Separate flight, pilot records and utilities without inserting extra scroll stops. */
+#opening #brief-nav button:is([data-cmd=achievements],[data-cmd=controls]):not([aria-current])::after{
+  content:"";position:absolute;inset:0 18px auto 35px;height:1px;
+  background:linear-gradient(90deg,#edba885e,transparent);
+}
+#opening #brief-nav button.ready-reward{color:var(--mint)}
+#opening #brief-nav button:hover{background:#513644a6}
+#opening #brief-nav button[aria-current=true]{
+  background:linear-gradient(90deg,#ffe0ad 0%,#ffc17e 56%,#ed895b 100%);color:#291826;
+  box-shadow:inset 0 2px #ffe9c4,inset 0 -4px #b45249,inset 4px 0 #fff0ce;
+  text-shadow:none;clip-path:polygon(0 0,100% 0,calc(100% - 17px) 100%,0 100%);
+}
+#opening #brief-nav button[aria-current=true]::before{opacity:1;transform:translateX(0)}
+#opening #brief-nav button[aria-current=true]::after{
+  content:"";margin-left:auto;margin-right:9px;width:15px;height:55%;
+  background:repeating-linear-gradient(90deg,#813b3c80 0 3px,transparent 3px 6px);transform:skewX(-21deg);
+}
+#opening #brief-nav button:focus-visible{outline:2px solid #fff3df;outline-offset:-3px}
+#home-scroll{
+  display:flex;flex-direction:column;justify-content:space-between;align-items:center;
+  color:#ffdebc;text-shadow:1px 1px #251825;font-weight:bold;background:#23172a82;
+}
+#home-scroll button{height:var(--line-height);width:100%;display:grid;place-items:center}
+#home-scroll button:enabled:hover{color:var(--amber);background:#3e2c3f}
+#home-scroll button:disabled{opacity:.25;cursor:default}
+#home-scroll button::before{content:"";width:10px;height:10px;border:solid currentColor;border-width:3px 3px 0 0;transform:translateY(2px) rotate(-45deg)}
+#home-scroll #home-down::before{transform:translateY(-2px) rotate(135deg)}
+#home-scroll span{font-variant-numeric:tabular-nums;display:grid;gap:4px;text-align:center;line-height:1.15}
+#home-current{color:var(--amber);font-size:15px}
+#home-count{border-top:1px solid #d3a17e;padding-top:4px;color:#e1ccc2}
+#home-scroll span b{display:block}
+#patrol-dialog[data-view=perspective]{max-width:475px}
+.start-views{display:grid;gap:8px}
+.start-views button{padding:14px;font-size:16px}
+@media(max-width:730px){
+  #app.home{grid-template-rows:48px minmax(0,1fr) 0}
+  #pilot-name{max-width:46vw;font-size:12px}
+  #opening .launch h1{font-size:min(14vw,13vh)}
+  #opening .launch .desc{max-width:29ch}
+  #home-stack{width:min(307px,100%)}
+  #home-stack #pilot-card:not([hidden]){font-size:11px;gap:4px 7px}
+  #home-stack #pilot-card>.item-art{width:24px;height:24px}
+  #home-stack #pilot-card span .item-art{width:16px;height:16px;margin-right:3px}
+  #opening #brief-nav button{letter-spacing:.05em}
+}
+@media(max-height:660px){
+  #opening{--line-height:36px;padding-block:18px}
+  #opening .launch h1{font-size:min(11vw,12vh);margin:0 0 13px}
+  #opening .launch .eyebrow,#opening .launch h2{margin-bottom:8px}
+  #opening .launch .desc{max-width:48ch;line-height:1.38}
+}
+@media(max-width:730px) and (max-aspect-ratio:1/1){
+  /* Keep the plane and horizon visible between the title and the menu. */
+  #opening{--rows:4;justify-content:space-between;padding-block:clamp(22px,7vh,64px) 22px}
+  #home-stack{background:linear-gradient(90deg,#19152980,transparent)}
+  #opening #brief-nav{background:linear-gradient(90deg,#1c1627c9,#21172a75 78%,transparent)}
+}
+@media(max-height:530px){
+  #opening{--rows:4;--line-height:33px;gap:12px}
+  #opening .launch .desc{display:none}
+  #home-stack #pilot-card:not([hidden]){margin-bottom:4px;padding-bottom:3px}
+}
+@media(max-height:440px){
+  #opening{--rows:3;--line-height:30px;gap:6px;padding-block:12px}
+  #opening .launch .eyebrow{display:none}
+  #opening .launch h2{font-size:13px;margin:0}
+  #home-scroll span{display:flex;gap:2px;align-items:center;font-size:10px}
+  #home-scroll #home-current{font-size:11px}
+  #home-scroll #home-count{padding:0 0 0 2px;border:0;border-left:1px solid}
+}
+@media(max-height:305px){#opening .launch h2,#opening #pilot-card:not([hidden]){display:none}}
+@media(prefers-reduced-motion:reduce){#opening #brief-nav button,#opening #brief-nav button::before{transition:none}}

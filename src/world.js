@@ -179,13 +179,14 @@ const patrolWorld=(()=>{
     }
     return visible;
   }
-  function movingParts(axes){
+  function movingParts(axes,model){
+    const [[x0,y0,z0],[x1,y1,z1]]=model.flap;
     const gear=ship.gear, roll=ship.bank, flap=clamp((34-ship.speed)/17,0,.58);
     for(const side of [-1,1]){
       const q=(x,y,z)=>localToWorld(axes,ship.p,V(x*side,y,z));
       const edge=clamp(roll*side*.54-flap,-.54,.41);
-      const a=q(2.0,.028,-2.50),b=q(4.15,.032,-2.33),c=q(4.17,.031+edge,-2.60),d=q(2.0,.029+edge,-2.83);
-      tri(a,b,c,palette.slate);tri(d,a,c,palette.silver);
+      const a=q(x0,y0,z0),b=q(x1,y1,z1),c=q(x1,y1+edge,z1-.26),d=q(x0,y0+edge,z0-.26);
+      tri(a,b,c,model.shadow);tri(d,a,c,model.accent);
     }
     if(gear<.037) return;
     for(const [x,z] of [[-1.54,-.72],[1.54,-.72],[0,2.74]]){

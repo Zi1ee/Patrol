@@ -1,8 +1,14 @@
-# Patrol 3.0 · Air Combat & Survival 预览版
+# Patrol 3.0 · Air Combat & Survival（预览版 3）
 
-![飞行大厅](docs/screenshots/3.0/lobby.png)
+> **[下载 Windows x64 便携版 ZIP](https://github.com/Zi1ee/Patrol/releases/download/v3.0.0-preview.3/Patrol-3.0.0-preview.3-windows-x64.zip)** · [版本说明与校验值](https://github.com/Zi1ee/Patrol/releases/tag/v3.0.0-preview.3)
+>
+> 电脑需安装 Edge 或 Chrome。完整解压，进入 `Patrol-3` 文件夹，双击 **Patrol 3.exe**。首次进入请注册本机飞行员，进度保存在当前 Windows 用户下，不会跨电脑同步。
 
-Windows x64 已构建版请解压整个目录，双击 **Patrol 3.exe**。首次进入注册本机飞行员，从「飞行学院」练习，再用「开始飞行 → 闯关模式」解锁关卡。声音默认关闭，可在右上角开启。正式进度保存在对应服务的数据库内。不同电脑安装的本机版本不共享账号。
+用 **W / S** 或鼠标滚轮在左下角菜单中选择，按 **Enter** 或点击确认。首次游玩可先进入「飞行学院」。声音默认关闭，可在菜单的「声音」中打开；点击右上角用户名查看飞行员资料。
+
+在「机库」把已拥有的战机设为出战。8 架战机在飞行中有各自的外形与原色，应用涂装后仍保留机型轮廓。飞行学院和生存模式的免费新手配置使用雀鹰。
+
+![黄昏湖区（早期预览版画面）](docs/screenshots/3.0/lobby.png)
 
 从源码启动请先准备 JDK、Maven、Node.js 和 Edge 或 Chrome，再双击 `Start-Patrol-3.cmd`。改动源码后双击 `Build-Patrol-3.cmd`。仅练习可执行 `npm run build` 后打开 `dist/Patrol-3.html`。
 

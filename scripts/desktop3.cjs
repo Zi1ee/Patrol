@@ -20,5 +20,5 @@ for(const [from,to] of Object.entries({
   'server/target/patrol-server-3.0.0-SNAPSHOT.jar':'server.jar','dist/Patrol-3.html':'dist/Patrol-3.html',
   'scripts/verify-flight.cjs':'scripts/verify-flight.cjs','node_modules/playwright-core':'node_modules/playwright-core'
 })) copy(at(from),path.join(resources,to));
-fs.writeFileSync(path.join(resources,'app/package.json'),JSON.stringify({name:'patrol-3',productName:'Patrol 3',version:'3.0.0',main:'main.cjs'}));
+fs.writeFileSync(path.join(resources,'app/package.json'),JSON.stringify({name:'patrol-3',productName:'Patrol 3',version:require('../package.json').version,main:'main.cjs'}));
 console.log(path.join(output,'Patrol 3.exe'));

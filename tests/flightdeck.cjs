@@ -51,7 +51,7 @@ async function sign(name,register=false){
 }
 async function logout(){
   await page.evaluate(()=>game.menu());
-  await click('#brief-nav [data-cmd=account]');
+  await click('#pilot-name');
   await cmd('account-logout');
   await wait(()=>!account.profile&&ui.view==='account');
 }

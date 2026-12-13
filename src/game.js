@@ -791,7 +791,8 @@ const game=(()=>{
         return;
       }
       if(!api.playing){
-        if(api.phase==='menu'&&!ui.view&&!interactive(e)&&(e.code==='Enter'||action==='camera')){
+        if(homeMenu.key(e))return;
+        if(api.phase==='menu'&&ready&&!ui.view&&!interactive(e)&&!e.isComposing&&!e.repeat&&!e.altKey&&!e.metaKey&&!e.ctrlKey&&action==='camera'){
           e.preventDefault();openSetup();
         }
         return;
@@ -896,13 +897,15 @@ const game=(()=>{
       bus.pan.value=p&&camera?clamp(dot(normalize(sub(p,ship.p)),camera.r),-.88,.88):0;
       gain.connect(bus);bus.connect(master);
     }else gain.connect(master);
-    const shapes={select:[470,620,.096,.17],lock:[590,1020,.22,.28],confirm:[660,710,.095,.14],
+    const shapes={cursor:[622,932,.078,.22],select:[470,620,.096,.17],lock:[590,1020,.22,.28],confirm:[660,710,.095,.14],
       kill:[410,920,.37,.23],warning:[260,229,.36,.24],victory:[330,920,.68,.25],failure:[300,91,.75,.25],dry:[80,45,.14,.12]};
     const notes=shapes[type];
     if(notes){
       const [a,b,life,volume]=notes,osc=audio.createOscillator();
-      osc.type=type==='warning'?'triangle':'sine';
-      osc.frequency.setValueAtTime(a,now);osc.frequency.exponentialRampToValueAtTime(b,now+life*.78);
+      osc.type=type==='warning'||type==='cursor'?'triangle':'sine';
+      osc.frequency.setValueAtTime(a,now);
+      if(type==='cursor')osc.frequency.setValueAtTime(b,now+.021);
+      else osc.frequency.exponentialRampToValueAtTime(b,now+life*.78);
       gain.gain.setValueAtTime(volume*level*options.combat+.001,now);gain.gain.exponentialRampToValueAtTime(.001,now+life);
       osc.connect(gain);osc.start(now);osc.stop(now+life+.015);
     }else{

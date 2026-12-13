@@ -227,5 +227,10 @@ const itemArt=(()=>{
     }));
     return sprite;
   }
-  return {icon,aircraft,ids:Object.freeze(Object.keys(art))};
+  function aircraftPaint(id){
+    const [body,accent]=wings[id];
+    const rgb=key=>C[key].slice(1).match(/../g).map(hex=>parseInt(hex,16)/255);
+    return {body:rgb(body),accent:rgb(accent)};
+  }
+  return {icon,aircraft,aircraftPaint,ids:Object.freeze(Object.keys(art))};
 })();

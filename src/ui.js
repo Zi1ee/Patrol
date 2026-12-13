@@ -208,6 +208,9 @@ const ui=(()=>{
   function contents(page){
     if(page==='account') return account.contents({word,esc,button,nav,finishButton});
     if(page==='hangar') return hangar.contents({word,esc,button,nav,finishButton});
+    if(page==='perspective') return [word('Starting view','起飞视角'),
+      '<div class="start-views">'+[word('Overhead','俯视'),word('Chase','追尾'),word('Cockpit','驾驶舱')].map((title,i)=>
+        '<button type="button" class="outline" data-start-view="'+i+'">'+title+'</button>').join('')+'</div>'+nav([finishButton()])];
     if(page==='setup') return [word('Choose a sortie','选择飞行模式'),setup()];
     if(page==='lessons') return [word('Flight academy','飞行学院'),lessonList()];
     if(page==='campaign') return [word('Chapter map','章节地图'),campaignMap()];
@@ -252,6 +255,8 @@ const ui=(()=>{
     if(node) node.focus({preventScroll:true});
   }
   function open(page){
+    // A free-flight override is local to this plan, not another sortie or pilot.
+    if(page==='setup')cfg.plane=account.inventory?.hangar.active||'';
     if(page==='lessons') lessonIndex=tutorial.saves().next%tutorial.steps.length;
     if(view && view!==page && page!=='result' && page!=='pause') history.push(view);
     if(page==='result'||page==='pause') history.length=0;
@@ -302,25 +307,15 @@ const ui=(()=>{
     $('#sortie-load').textContent=word('PREPARING FLIGHT','正在准备飞行');
     $('#combat-layer').hidden=!game.run||Boolean(game.run.photo&&game.playing);
     skybox.classList.toggle('photo',Boolean(game.run?.photo&&game.playing));
-    $('#brief-nav').hidden=game.phase!=='menu';
+    homeMenu.refresh({button,word,esc});
+    game.refreshAudio();
     const captions=[['Overhead','俯视'],['Chase','追尾'],['Cockpit','驾驶舱']];
     all('button[data-camera]').forEach((b,i)=>{b.textContent=pair(captions[i]);});
     all('#touch [data-action]').forEach(b=>{
       const names={roll:['ROLL','滚转'],boost:['BOOST','加力'],target:['LOCK','锁定'],fire:['FIRE','发射'],cannon:['GUN','机炮']};
       b.textContent=pair(names[b.dataset.action]);
     });
-    $('#brief-nav').innerHTML=button('lessons',word('ACADEMY','飞行学院'),'subtle')+button('controls',word('GUIDE','指南'),'subtle')+button('stats',word('RECORD','战绩'),'subtle')+button('settings',word('SETTINGS','设置'),'subtle');
-    const rewards=account.pendingGoals().length;
-    if(account.goals) $('#brief-nav').insertAdjacentHTML('beforeend',button('achievements',word('REWARDS','成就与任务')+(rewards?' · '+rewards:''),rewards?'ready-reward':'subtle'));
-    const info=$('#pilot-card');
-    info.hidden=!account.inventory;
-    if(account.inventory){
-      const p=account.profile,plane=patrolCatalog.aircraft[account.inventory.hangar.active];
-      info.innerHTML=itemArt.icon(account.inventory.hangar.active)+'<b>'+esc(p.username.slice(0,14))+' · LV '+p.level+'</b><span>'+esc(word(plane.name,plane.zh))+' · '+
-        itemArt.icon('coins')+word('Coins ','金币 ')+p.coins+' · '+itemArt.icon('diamonds')+word('Diamonds ','钻石 ')+p.diamonds+'</span>';
-    }
-    if(account.online) $('#brief-nav').insertAdjacentHTML('beforeend',button('account',account.profile?.username||word('ACCOUNT','账号'),'subtle'));
-    if(account.inventory) $('#brief-nav').insertAdjacentHTML('afterbegin',button('hangar',word('HANGAR','机库'),'subtle'));
+
     for(const hint of all('.keys [data-control]')){
       const action=hint.dataset.control,flight=action==='flight';
       const actions=flight?['up','left','down','right']:[action];
@@ -434,8 +429,7 @@ const ui=(()=>{
       '<section id="air-target" hidden><strong id="target-title"></strong><span id="target-range"></span><span id="target-weapons"></span><div class="lock-track"><i id="lock-bar"></i></div></section>'+
       '<div id="combat-note" hidden></div><pre id="flight-debug" hidden></pre>'+
       '<figure id="radar-module"><canvas id="contact-scope" width="117" height="108" aria-label="Combat radar"></canvas><pre id="engine-scope" hidden></pre><figcaption><span>RADAR</span><span>0.8 KM</span></figcaption></figure></div>');
-    $('.launch .desc').insertAdjacentHTML('afterend','<div id="pilot-card" hidden></div>');
-    $('.tools').insertAdjacentHTML('afterbegin','<nav id="brief-nav" aria-label="Game menu"></nav>');
+    homeMenu.bind();
     document.body.insertAdjacentHTML('beforeend','<dialog id="patrol-dialog" aria-labelledby="dialog-title"></dialog>');
     dialog().addEventListener('cancel',e=>{e.preventDefault();back(e);});
     $('#lesson-touch').addEventListener('pointerdown',e=>{
@@ -475,13 +469,15 @@ const ui=(()=>{
         all('.bind-key').forEach(n=>{n.classList.toggle('listening',n===b);n.textContent=n===b?word('Press key or button','按键盘或鼠标键'):formatKey(options.keys[n.dataset.bind]);});
         return;
       }
+      if(b.dataset.startView!==undefined){game.openSetup(Number(b.dataset.startView));return;}
       const action=b.dataset.cmd;
       if(!action) return;
+      if(action==='menu-sound'){toggleSound();if(!options.muted)homeMenu.cue();return;}
       if(action==='hud-reset'){flightDeck.scale(true);drawDialog('[data-cmd=hud-reset]');return;}
       if(account.command(action)) return;
-      game.playCue('select');
+      if(!b.closest('#brief-nav'))game.playCue('select');
       if(action==='achievements'&&account.profile) account.loadGoals().then(()=>{if(view==='achievements') drawDialog();}).catch(()=>{});
-      if(['settings','controls','stats','achievements','map','lessons','campaign','hangar','survival-prep'].includes(action)){open(action);return;}
+      if(['settings','controls','stats','achievements','map','lessons','campaign','hangar','survival-prep','perspective'].includes(action)){open(action);return;}
       if(action==='level-launch'){
         if(account.online){account.launchCampaign(levelIndex,e);return;}
         if(campaign.unlocked(levelIndex,campaign.personal())) game.startRound({mode:'campaign',level:levelIndex},e);
