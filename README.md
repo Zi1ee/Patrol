@@ -1,12 +1,14 @@
-# Patrol 3.0 · Air Combat & Survival（预览版）
+# Patrol 3.0 · Air Combat & Survival（预览版 3）
 
 Patrol 是一款像素风街机飞行游戏。你可以在夕阳下贴着湖面穿过山谷，也可以接下护航任务，或在「生存夺宝」中满载返航。货舱只有六格：现在撤离，还是再绕一圈找齐合成零件？
 
-> **[下载 Patrol 3.0 预览版（Windows x64 · 236 MiB）](https://github.com/Zi1ee/Patrol/releases/download/v3.0.0-preview.2/Patrol-3.0.0-preview.2-windows-x64.zip)** · [版本说明与校验值](https://github.com/Zi1ee/Patrol/releases/tag/v3.0.0-preview.2)
+> **[下载 Patrol 3.0 预览版 3（Windows x64 · 239 MiB）](https://github.com/Zi1ee/Patrol/releases/download/v3.0.0-preview.3/Patrol-3.0.0-preview.3-windows-x64.zip)** · [版本说明与校验值](https://github.com/Zi1ee/Patrol/releases/tag/v3.0.0-preview.3)
 >
 > 电脑需安装 **Edge 或 Chrome**。完整解压 ZIP，打开 `Patrol-3` 文件夹，双击 `Patrol 3.exe`。首次进入请注册本机账号，进度保存在这台电脑上，不会跨设备同步。
 
-![Patrol 3.0 游戏大厅：黄昏湖区上空的战机](https://raw.githubusercontent.com/Zi1ee/Patrol/69af2fd6ebceaeb1b6f684fa8a19332db1e2834b/docs/screenshots/3.0/lobby.png)
+首页用 **W / S** 或滚轮上下选择，按 **Enter** 或点击确认。「声音」和「设置」在左下菜单末尾，点击右上角用户名可查看飞行员资料。
+
+![黄昏湖区（早期预览画面）](https://raw.githubusercontent.com/Zi1ee/Patrol/77005d75e3df8ef07517a1eb21c88587096d1ab8/docs/screenshots/3.0/lobby.png)
 
 ## 从第一次起飞到带着战利品返航
 
@@ -14,9 +16,9 @@ Patrol 是一款像素风街机飞行游戏。你可以在夕阳下贴着湖面�
 - **自由飞行与空中对战**：换个时段或天气探索湖区，熟悉操控后再挑战拦截、护航等任务。
 - **闯关模式**：从平稳飞行开始，逐步挑战夜航与风暴中的任务。共 6 章 30 关，每关最高三星。
 - **生存夺宝**：收集物资、选择临时强化，在撤离窗口关闭前带回货物。地图在左上，机体信息在左下，任务在右上，可在「设置 → 生存界面」分别调整大小。
-- **机库与合成**：预览 8 架战机及其涂装，按像素图辨认装备。合成图鉴列出 10 套配方，标明每种材料还差多少，点击材料即可查看获取途径。
+- **机库与合成**：8 架战机各有自己的外形与原色。在机库选中已拥有的战机，点击「设为出战」，即可带着选定的涂装起飞。飞行学院和生存模式的免费新手配置仍使用雀鹰。合成图鉴列出 10 套配方，标明每种材料还差多少，点击材料即可查看获取途径。
 
-[新手教程与操作说明](https://github.com/Zi1ee/Patrol/blob/69af2fd6ebceaeb1b6f684fa8a19332db1e2834b/docs/玩法与教程-3.md) · [3.0 预览版源码](https://github.com/Zi1ee/Patrol/tree/69af2fd6ebceaeb1b6f684fa8a19332db1e2834b)
+[新手教程与操作说明](https://github.com/Zi1ee/Patrol/blob/77005d75e3df8ef07517a1eb21c88587096d1ab8/docs/玩法与教程-3.md) · [3.0 预览版源码](https://github.com/Zi1ee/Patrol/tree/77005d75e3df8ef07517a1eb21c88587096d1ab8)
 
 ---
 
