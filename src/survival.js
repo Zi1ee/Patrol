@@ -3,6 +3,8 @@ const survival=(()=>{
   const rules={limit:360,firstDrop:6,earliestExit:19,hold:2.6,cargo:6,near:26,hostiles:6};
   const traits=[['light',.69,1.02,0],['swift',.81,1.29,0],['heavy',1.27,.78,.17],['elite',1.60,1.17,.19],['boss',2.65,.91,.24]];
   const pools=[['parts','alloy','firechip'],['parts','radarchip','feeder','thruster'],['parts','shield','overclock','bastion'],['parts','renewal','barrier','vector']];
+  const supplyPool=['repairkit','cannon','missile','alloy','firechip','parts','plate','feeder','cell','tracker','rack','thruster','steering','rounds','bumper','repair'];
+  const stageCargo=[null,null,'radarchip','cell','cell'];
   const upgrades=[
     ['Heavy plating','机体强化',{hp:14,armor:.035}],['Rapid feeder','机炮射速',{gunRate:.09}],['Damage amplifier','机炮伤害',{gunDamage:.10}],
     ['Vector control','强化转向',{turn:.09}],['Salvo reserve','导弹扩容',{missiles:3,tracking:.08}],['Field repairs','局内修复',{}]
@@ -94,7 +96,7 @@ const survival=(()=>{
       if(next>s.stage){
         s.weather=['clear','fog','rain','storm','cycle'][next];
         drop(run,['fuelcache','shieldcache','surge','repairkit'][next-1],ahead(108,12));
-        if(next>=2) drop(run,next===2?'radarchip':'cell',ahead(155,-45));
+        if(stageCargo[next]) drop(run,stageCargo[next],ahead(155,-45));
         game.notify(['RISK '+(next+1)+' · SUPPLY SIGNAL','危险等级 '+(next+1)+' · 发现补给信号'],2);
       }
       s.stage=next;run.wave=s.stage+1;
@@ -103,7 +105,7 @@ const survival=(()=>{
       spawn(run);s.spawnAt=run.time+Math.max(5,16-s.stage*2);
     }
     if(run.time>=s.supplyAt){
-      const item=s.supplyAt===rules.firstDrop?'parts':['repairkit','cannon','missile','alloy','firechip','parts','plate','feeder','cell','tracker','rack','thruster','steering','rounds','bumper','repair'][Math.floor(game.random()*16)];
+      const item=s.supplyAt===rules.firstDrop?'parts':supplyPool[Math.floor(game.random()*supplyPool.length)];
       drop(run,item,ahead(76,s.supplyAt===rules.firstDrop?0:(game.random()-.5)*48),item==='parts'?2:1);
       s.supplyAt=run.time+38;
     }
@@ -160,5 +162,5 @@ const survival=(()=>{
       ammo:Math.floor(run.ammo),missiles:Math.floor(run.reserve),repairs:run.repairs,crafts:s.crafts};
   }
   const choiceNames=s=>s.choices.map(choice=>textFor(...upgrades[choice.id].slice(0,2)));
-  return {rules,start,exercise,kill,tick,action,result,choiceNames,lootName};
+  return {rules,supplies,upgrades,pools,traits,supplyPool,stageCargo,start,exercise,kill,tick,action,result,choiceNames,lootName};
 })();

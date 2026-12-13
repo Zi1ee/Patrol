@@ -13,6 +13,7 @@ const home=app.getPath('userData');
 let server,window,stopping=false;
 
 function stop(){
+  if(stopping) return;
   stopping=true;
   server?.stdin?.end();
 }
@@ -33,6 +34,32 @@ async function start(){
   const view=window.webContents;
   view.on('will-navigate',event=>event.preventDefault());
   view.setWindowOpenHandler(()=>({action:'deny'}));
+  // Keep the local account server alive until the renderer confirms its last checkpoint.
+  let gameUrl='',closing=false,allowClose=false;
+  window.on('close',async event=>{
+    if(allowClose||stopping||!gameUrl||view.isDestroyed()||view.getURL()!==gameUrl) return;
+    event.preventDefault();
+    if(closing) return;
+    closing=true;
+    try{
+      let saved=false,timeout;
+      try{
+        saved=await Promise.race([
+          view.executeJavaScript("typeof account==='undefined'||!account.profile ? true : account.flushPreferences()"),
+          new Promise(resolve=>{timeout=setTimeout(()=>resolve(false),12000);})
+        ]);
+      }catch(error){console.error('Unable to confirm progress save',error.message);}
+      finally{clearTimeout(timeout);}
+      if(!saved&&!hidden){
+        const result=await dialog.showMessageBox(window,{type:'warning',title:'Patrol 3.0',
+          message:'最新进度尚未保存。返回游戏重试，还是放弃这次未保存的更改？',
+          buttons:['返回游戏','仍然退出'],defaultId:0,cancelId:0,noLink:true});
+        if(result.response!==1) return;
+      }
+      allowClose=true;
+      window?.close();
+    }finally{closing=false;}
+  });
   window.on('closed',()=>{window=null;stop();});
   if(!hidden) await window.loadFile(join(__dirname,'loading.html'));
   if(stopping) return;
@@ -54,6 +81,7 @@ async function start(){
     if(!/^PATROL_READY [0-9]+$/.test(line)||stopping) return;
     clearTimeout(timer);
     const url='http://127.0.0.1:'+Number(line.split(' ')[1])+'/';
+    gameUrl=url;
     const allow=(contents,permission)=>contents===view&&permission==='pointerLock'&&view.getURL()===url;
     view.session.setPermissionCheckHandler(allow);
     view.session.setPermissionRequestHandler((contents,permission,answer)=>answer(allow(contents,permission)));
@@ -64,6 +92,6 @@ if(!app.requestSingleInstanceLock()) app.quit();
 else{
   app.on('second-instance',()=>{if(window&&!hidden){window.restore();window.show();window.focus();}});
   app.on('window-all-closed',()=>app.quit());
-  app.once('before-quit',stop);
+  app.once('will-quit',stop);
   app.whenReady().then(start).catch(fail);
 }

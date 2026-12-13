@@ -1,7 +1,7 @@
 'use strict';
 const hangar=(()=>{
   let section='planes',selected='sparrow',category='all',search='',notice='',busy=false,retry=null;
-  let angle=.65,zoom=1,preset='fire',tier='all',sort='tier',compare='',previewSkin='';
+  let angle=0,zoom=1,preset='fire',tier='all',sort='tier',compare='',previewSkin='';
   const groups=[['planes','Aircraft','战机'],['inventory','Equipment','装备'],['shop','Store','商店'],['recipes','Recipes','合成图鉴']];
   const names={fire:['Firepower','火力'],armor:['Heavy armor','重装'],missile:['Missile','导弹'],agility:['Agility','机动'],repair:['Recovery','恢复'],energy:['Energy','能量']};
   const reasons={item_locked:['Unlock this item first.','请先解锁物品。'],insufficient_coins:['Earn coins by clearing campaign levels.','金币不足，可通过闯关获得。'],insufficient_diamonds:['Need more diamonds.','钻石不足。'],
@@ -22,8 +22,9 @@ const hangar=(()=>{
     const model=account.inventory;
     if(!model) return [word('Hangar','机库'),nav([finishButton()])];
     const stock=model.hangar,catalog=patrolCatalog;
-    const order=(action,id,title)=>'<button type="button" class="outline" data-order="'+action+'" data-item="'+id+'"'+(busy?' disabled':'')+'>'+esc(title)+'</button>';
-    const header='<div class="market-wallet"><strong>'+word('Coins ','金币 ')+model.coins+'</strong><strong>'+word('Diamonds ','钻石 ')+model.diamonds+'</strong><strong>'+word('Parts ','零件 ')+model.parts+'</strong></div>'+
+    const order=(action,id,title,disabled=false)=>'<button type="button" class="outline" data-order="'+action+'" data-item="'+id+'"'+(busy||disabled?' disabled':'')+'>'+esc(title)+'</button>';
+    const header='<div class="market-wallet">'+[['coins','Coins','金币'],['diamonds','Diamonds','钻石'],['parts','Parts','零件']].map(([id,en,zh])=>
+      '<strong>'+itemArt.icon(id)+'<span>'+word(en,zh)+'</span> '+model[id]+'</strong>').join('')+'</div>'+
       '<div class="tabs">'+groups.map(([id,en,zh])=>'<button type="button" class="tab-button" data-hangar="'+id+'" aria-selected="'+(section===id)+'">'+word(en,zh)+'</button>').join('')+'</div>';
     let body;
     if(section==='planes'){
@@ -34,10 +35,10 @@ const hangar=(()=>{
       const stats=loadout.combat({...loadout.snapshot(stock),aircraft:selected,level});
       const next=loadout.combat({...loadout.snapshot(stock),aircraft:selected,level:Math.min(5,level+1)});
       body='<div class="picker"><div class="modes">'+Object.entries(catalog.aircraft).map(([id,p])=>
-        '<button type="button" class="mode" data-aircraft="'+id+'" aria-pressed="'+(id===selected)+'"><strong>'+esc(label(p))+'</strong><span>'+
+        '<button type="button" class="mode" data-aircraft="'+id+'" aria-pressed="'+(id===selected)+'">'+itemArt.icon(id)+'<strong>'+esc(label(p))+'</strong><span>'+
         (stock.aircraft[id]?word('Level ','等级 ')+stock.aircraft[id]:money(p))+(stock.active===id?word(' · Selected',' · 出战'):'')+'</span></button>').join('')+'</div>'+
-        '<div class="options-well"><h3>'+esc(label(aircraft))+' · '+word('Level ','等级 ')+level+'</h3><canvas width="245" height="138" id="aircraft-preview" aria-label="Aircraft preview"></canvas>'+
-        '<div class="preview-controls"><button type="button" class="outline" data-preview="left" aria-label="Rotate left">←</button><button type="button" class="outline" data-preview="right" aria-label="Rotate right">→</button><button type="button" class="outline" data-preview="zoom" aria-label="Zoom">±</button>'+skinPicker+'</div>'+
+        '<div class="options-well"><h3>'+esc(label(aircraft))+' · '+word('Level ','等级 ')+level+'</h3><canvas width="490" height="276" id="aircraft-preview" role="img"></canvas>'+
+        '<div class="preview-controls"><button type="button" class="outline" data-preview="left" aria-label="Rotate left">←</button><button type="button" class="outline" data-preview="right" aria-label="Rotate right">→</button><button type="button" class="outline" data-preview="zoom" aria-label="Zoom">±</button>'+itemArt.icon(previewSkin||stock.skin)+skinPicker+'</div>'+
         '<dl class="aircraft-spec">'+statline(stats).map(([key,value],i)=>'<div><dt>'+word(...loadout.labels[key])+'</dt><dd>'+value+
           (stock.aircraft[selected]&&level<5&&value!==statline(next)[i][1]?' → '+statline(next)[i][1]:'')+'</dd></div>').join('')+'</dl>'+
         '<p class="modal-copy">'+word('Power ','战力 ')+loadout.power(stats)+' · '+xp+' XP · '+word(...loadout.skills[stats.skill])+' · '+stats.cooldown+' s</p>'+nav(stock.aircraft[selected]?
@@ -61,15 +62,15 @@ const hangar=(()=>{
         '<select id="market-sort" aria-label="Sort">'+[['tier','Rarity','稀有度'],['price','Price','售价'],['count','Owned','持有量']].map(([k,en,zh])=>'<option value="'+k+'"'+(sort===k?' selected':'')+'>'+word(en,zh)+'</option>').join('')+'</select>'+
         (section==='shop'?'<select id="market-category" aria-label="Category">'+[['all','All','全部'],['equipment','Equipment','装备'],['supplies','Supplies','补给'],['skins','Liveries','涂装']].map(([id,en,zh])=>
           '<option value="'+id+'"'+(category===id?' selected':'')+'>'+word(en,zh)+'</option>').join('')+'</select>'+quantity:section==='inventory'?quantity:'')+'</div>'+
-        '<div class="market-list">'+all.sort((a,b)=>sort==='count'?(stock.items[b[0]]||0)-(stock.items[a[0]]||0):b[1][sort]-a[1][sort]).map(([id,item])=>{
+        '<div class="market-list '+section+'">'+all.sort((a,b)=>sort==='count'?(stock.items[b[0]]||0)-(stock.items[a[0]]||0):b[1][sort]-a[1][sort]).map(([id,item])=>{
           const equipped=stock.fitted.includes(id),owned=stock.items[id]||0;
-          const description=item.recipe&&section==='recipes'?details(item.mods)+' · '+item.recipe.map(key=>label(catalog.items[key])+' ×'+(stock.items[key]||0)).join(' + ')+' · '+
-            catalog.economy.craftFee+' '+word('coins','金币')+' · '+catalog.economy.craftParts+' '+word('parts','零件'):item.mods?details(item.mods):item.pack?word('Per purchase ','每份 ')+item.pack:money(item);
-          const controls=section==='recipes'?[order('craft',id,word('Craft','合成'))]:section==='shop'?[order('buy',id,word('Buy ','购买 ')+money(item))]:
+          if(section==='recipes')return flightDeck.recipe(id,item,model,esc,details(item.mods),order);
+          const description=item.mods?details(item.mods):item.pack?word('Per purchase ','每份 ')+item.pack:word('Livery','机身涂装');
+          const controls=section==='shop'?[order('buy',id,word('Buy ','购买 ')+money(item))]:
             item.mods?[order('toggle',id,equipped?word('Unequip','卸下'):word('Equip','装备')),order('protect',id,stock.locked.includes(id)?word('Unlock','解锁'):word('Protect','锁定')),order('sell',id,word('Sell','出售')),order('recycle',id,word('Recycle','拆解'))]:item.skin?[order('skin',id,word('Apply livery','应用涂装'))]:[];
           if(item.mods) controls.push('<button type="button" class="outline" data-compare="'+id+'">'+word('Compare','对比')+'</button>');
           const change=compare===id?difference(stock,id,word):'';
-          return '<article class="market-entry" data-tier="'+item.tier+'"><strong>'+esc(label(item))+' <small>×'+owned+'</small></strong>'+ (description?'<p>'+esc(description)+'</p>':'')+
+          return '<article class="market-entry" data-tier="'+item.tier+'">'+flightDeck.title(id,item,owned,esc)+(description?'<p>'+esc(description)+'</p>':'')+
             change+(controls.length?'<div class="market-actions">'+controls.join('')+'</div>':'')+'</article>';
         }).join('')+'</div>';
       if(!all.length) body+='<p class="modal-copy">'+word('No matching items.','没有符合条件的物品。')+'</p>';
@@ -94,23 +95,30 @@ const hangar=(()=>{
   }
   function drawPreview(){
     const preview=$('#aircraft-preview');
-    if(!preview||!hull.length) return;
-    const c=preview.getContext('2d'),stock=account.inventory.hangar,tint=loadout.skins[previewSkin||stock.skin]?.[0];
-    c.fillStyle='#17151d';c.fillRect(0,0,preview.width,preview.height);
-    c.strokeStyle='#352e38';c.lineWidth=1;
-    for(let y=15;y<preview.height;y+=14){c.beginPath();c.moveTo(8,y);c.lineTo(preview.width-8,y);c.stroke();}
-    const axes=frameAxes(angle,-.3,0),s=12*zoom;
-    const metrics=patrolCatalog.aircraft[selected];
-    for(const shape of hull.map(({points,color})=>({points,color,z:points.reduce((sum,p)=>sum+dot(p,axes.f),0)/points.length})).sort((a,b)=>a.z-b.z)){
-      let color=shape.color;
-      if(tint&&color[2]>.24&&color[0]<.66) color=mixV(color,tint,.4);
-      c.fillStyle='rgb('+color.map(v=>Math.round(v*255)).join(',')+')';c.beginPath();
-      shape.points.forEach((p,i)=>{
-        const shaped=V(p[0]*(1+(metrics.slots-3)*.06),p[1],p[2]);
-        const x=preview.width*.5+dot(shaped,axes.r)*s,y=preview.height*.5-dot(shaped,axes.u)*s;
-        if(i===0) c.moveTo(x,y);else c.lineTo(x,y);
-      });c.closePath();c.fill();
+    if(!preview)return;
+    const skin=previewSkin||account.inventory.hangar.skin||'default';
+    const sprite=itemArt.aircraft(selected,loadout.skins[skin]);
+    const paint=skin==='default'?textFor('Original','原色'):label(patrolCatalog.items[skin]);
+    preview.dataset.aircraftId=selected;
+    preview.setAttribute('aria-label',label(patrolCatalog.aircraft[selected])+' · '+paint);
+    const c=preview.getContext('2d'),w=preview.width,h=preview.height;
+    const glow=c.createRadialGradient(w/2,h/2,16,w/2,h/2,w/2);
+    glow.addColorStop(0,'#413348');glow.addColorStop(1,'#191724');
+    c.fillStyle=glow;c.fillRect(0,0,w,h);
+    c.fillStyle='#c9acdb14';
+    for(let x=w/2%28;x<w;x+=28)c.fillRect(x,0,1,h);
+    for(let y=h/2%28;y<h;y+=28)c.fillRect(0,y,w,1);
+    c.fillStyle='#b07c69';
+    for(const dx of [-1,1])for(const dy of [-1,1]){
+      const x=dx<0?w-14:14,y=dy<0?h-14:14;
+      c.fillRect(x,y,dx*20,dy*3);c.fillRect(x,y,dx*3,dy*20);
     }
+    // Rotate the same source pixels as the picker, with room for a full turn
+    // at either zoom level. Nearest-neighbour sampling keeps the edges crisp.
+    c.save();c.translate(w/2,h/2);c.rotate(angle);c.imageSmoothingEnabled=false;
+    const size=6*zoom;
+    c.drawImage(sprite,-15.5*size,-16*size,32*size,32*size);
+    c.restore();
   }
   async function click(button){
     if(button.dataset.compare){compare=compare===button.dataset.compare?'':button.dataset.compare;ui.redraw('[data-compare="'+button.dataset.compare+'"]');return;}
@@ -119,7 +127,7 @@ const hangar=(()=>{
     if(button.dataset.preview){
       const action=button.dataset.preview;
       if(action==='zoom') zoom=zoom===1?1.25:1;
-      else angle+=action==='left'?-.24:.24;
+      else angle+=(action==='left'?-1:1)*Math.PI/12;
       drawPreview();return;
     }
     const action=button.dataset.order,item=button.dataset.item;
@@ -145,7 +153,7 @@ const hangar=(()=>{
     if(event.target.id==='gear-plan'){preset=event.target.value;ui.redraw('#gear-plan');}
     if(event.target.id==='market-tier'){tier=event.target.value;ui.redraw('#market-tier');}
     if(event.target.id==='market-sort'){sort=event.target.value;ui.redraw('#market-sort');}
-    if(event.target.id==='skin-picker'){previewSkin=event.target.value;drawPreview();}
+    if(event.target.id==='skin-picker'){previewSkin=event.target.value;event.target.previousElementSibling.outerHTML=itemArt.icon(previewSkin);drawPreview();}
     if(event.target.id==='market-category'){category=event.target.value;ui.redraw('#market-category');}
     if(event.target.id==='market-search'){search=event.target.value;ui.redraw('#market-search');}
   });

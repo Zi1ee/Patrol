@@ -11,7 +11,7 @@ const tutorial=(()=>{
     lesson('bank',['Bank','侧倾横滚'],['Bank the plane with a turn, then release the control to level it.','转向让机翼侧倾，再松开按键让机翼恢复水平。'],['left','right'],s=>s.levelled?1:s.banked?.5:0,[['left',.7],['',.8]]),
     lesson('roll',['Barrel roll','桶滚'],['Trigger a roll and let the full rotation finish.','启动桶滚，等待飞机转完一周。'],['roll'],s=>s.rolled?1:s.roll?.5:0,[['roll',.92]]),
     lesson('camera',['Three views','三个视角'],['Cycle through overhead, chase and cockpit.','切换并观察俯视、追尾和驾驶舱视角。'],['camera'],s=>s.views.size/3,[['camera',.78],['',.04],['camera',.78]]),
-    lesson('radar',['Radar contact','雷达目标'],['Turn the radar off and back on, then select the visible drone.','关闭再打开雷达，然后选中雷达上显示的靶机。'],['radar','target'],s=>(Number(s.radarOff)+Number(s.radarOn&&s.targetSeen))/2,[['radar',.28],['',.05],['radar',.28],['target',1]],'radar'),
+    lesson('radar',['Radar contact','雷达目标'],['Turn the radar off and back on, then select the visible drone.','关闭再打开雷达，然后选中雷达上显示的靶机。'],['radar','target'],s=>(Number(s.radarOff)+Number(s.radarOn)+Number(s.targetSeen))/3,[['radar',.28],['',.05],['radar',.28],['target',1]],'radar'),
     lesson('lock',['Missile lock','导弹锁定'],['Select the drone and hold it ahead until the missile lock fills.','选中靶机，让它留在机头前方，直到导弹锁定条填满。'],['target'],s=>s.lock,[['target',1.45]],'lock'),
     lesson('gun',['Cannon hit','机炮击毁'],['Hold the fire button when the green cannon brackets appear. Destroy the drone using the cannon.','出现绿色机炮锁定框后按住机炮，用机炮击毁靶机。'],['cannon'],s=>s.gunKill?1:Math.min(.95,s.gunHits/4),[['',.28],['cannon',.6]],'gun'),
     lesson('missile',['Missile hit','导弹命中'],['Select the drone, wait for lock and hit it with a missile.','选中靶机，等待锁定后发射导弹并命中。'],['target','launch'],s=>s.missileHit?1:s.lock*.65,[['target',1.65],['launch',2.2]],'missile'),
@@ -36,6 +36,7 @@ const tutorial=(()=>{
   }
   function create(index){
     return {index,age:0,steady:0,left:0,right:0,powerUp:0,powerDown:0,boost:0,climb:0,dive:0,
+      radarOff:false,radarOn:false,targetSeen:false,map:false,pause:false,photoHidden:false,photoDone:false,
       altitude:ship.p[1],throttle:ship.throttle,gear:0,lock:0,gunHits:0,views:new Set([cameraMode])};
   }
   function start(run,index){
@@ -49,6 +50,9 @@ const tutorial=(()=>{
     if(run.expedition?.exercise){run.expedition=null;game.goals.length=0;}
     run.training=clamp(index,0,steps.length-1);
     const id=steps[run.training].id;
+    // The radar drill starts visible without overwriting the player's display preference.
+    if(id==='radar') run.radar=true;
+    else delete run.radar;
     if(id==='throttle') ship.throttle=.5;
     if(id==='gear'){ship.gear=0;ship.gearDown=false;}
     if(id==='dive') ship.p[1]=Math.max(ship.p[1],surface(ship.p[0],ship.p[2])+42);
@@ -102,10 +106,11 @@ const tutorial=(()=>{
   function action(run,action){
     const s=run?.practice;
     if(!s) return;
-    if(action==='radar'){
-      if(options.radar&&s.radarOff) s.radarOn=true;
-      if(!options.radar) s.radarOff=true;
+    if(action==='radar'&&steps[run.training].id==='radar'){
+      if(!run.radar) s.radarOff=true;
+      s.radarOn=run.radar&&s.radarOff;
     }
+    if(action==='target'&&s.radarOn&&run.radar&&s.target&&s.target===run.target) s.targetSeen=true;
     if(action==='map'||action==='pause') s[action]=true;
     if(action==='camera'&&matchMedia('(pointer:coarse)').matches) s.looked=true;
     if(action==='photo'){
@@ -134,7 +139,6 @@ const tutorial=(()=>{
     s.roll ||= ship.rollRemaining>0;
     s.rolled ||= s.roll&&ship.rollRemaining===0;
     s.views.add(cameraMode);
-    if(s.target===run.target&&options.radar&&s.radarOn) s.targetSeen=true;
     s.lock=run.target===s.target?run.lock:0;
     s.gear=ship.gear>.95?1:ship.gear;
     s.skillUsed=run.skillReady>run.time;
@@ -145,7 +149,9 @@ const tutorial=(()=>{
     s.upgraded=Boolean(run.expedition?.upgrades);
     s.discarded=run.expedition?.exercise==='discard'&&!s.cargoCount;
     s.extraction=run.expedition?.extracted?1:(run.expedition?.hold||0)/survival.rules.hold;
-    run.trainProgress=clamp(step.goal(s),0,1);
+    // A non-finite HTMLProgressElement.value would terminate the animation loop.
+    const progress=step.goal(s);
+    run.trainProgress=Number.isFinite(progress)?clamp(progress,0,1):0;
     if(run.trainProgress>=1){
       const saved=saves();
       const completed=[...new Set([...saved.completed,step.id])];
@@ -160,5 +166,10 @@ const tutorial=(()=>{
     }
     if(step.target&&(!s.target?.alive||length(sub(s.target.p,ship.p))>180)&&s.age>.7) spawnTarget();
   }
-  return {steps,saves,start,tick,animate,weaponHit,action};
+  function hints(step,state){
+    if(step.id!=='radar') return step.actions;
+    if(state?.radarOn) return ['target'];
+    return state?.radarOff?['radar','target']:['radar','radar','target'];
+  }
+  return {steps,saves,start,tick,animate,weaponHit,action,hints};
 })();

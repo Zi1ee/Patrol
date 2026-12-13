@@ -4,7 +4,7 @@ const account=(()=>{
   const api={online,goals:null,profile:null,campaign:null,campaignMessage:'',inventory:null,expedition:null,survivalMessage:''};
   Object.defineProperty(api,'locked',{get:()=>online&&!api.profile});
   let session=null,formMode='register',pending=false,errorCode='',timer=0,lastSaved='',updates=Promise.resolve();
-  let memory=null,goalTab='all',claiming=false,goalMessage='';
+  let memory=null,goalTab='all',claiming=false,goalMessage='',saveState='',revision=0;
   const messages={
     build_changed:['The game was updated. Start a new flight.','游戏版本已更新，请重新出击。'],
     invalid_username:['Use 3–24 letters, digits or underscores.','用户名使用 3–24 个字母、数字或下划线。'],
@@ -39,7 +39,7 @@ const account=(()=>{
       }
     }
     let response;
-    try{response=await fetch('/api'+path,{method,headers,body,credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(timeout)});}
+    try{response=await fetch('/api'+path,{method,headers,body,credentials:'same-origin',cache:'no-store',keepalive:path==='/account/preferences',signal:AbortSignal.timeout(timeout)});}
     catch{throw Error('unreachable');}
     if(!response.ok){
       const message=await response.json().catch(()=>null);
@@ -47,18 +47,61 @@ const account=(()=>{
     }
     return response.status===204||response.status===201?null:response.json();
   }
+  function saveLabel(compact=false){
+    if(saveState==='failed') return compact?textFor('Save failed · pause to retry','保存失败 · 暂停后重试'):
+      textFor('Progress not saved. ','进度尚未保存。')+'<button type="button" class="outline" data-cmd="save-retry">'+textFor('Retry','重试')+'</button>';
+    if(compact||!saveState) return '';
+    return saveState==='saving'?textFor('Saving…','保存中…'):textFor('Saved to this account','已保存到当前账号');
+  }
+  function saveIndicator(){
+    return api.profile?'<div role="status" data-save-state="full">'+saveLabel()+'</div>':'';
+  }
+  function showSave(state){
+    saveState=state;
+    for(const node of document.querySelectorAll('[data-save-state]')){
+      node.innerHTML=saveLabel(node.dataset.saveState==='compact');
+    }
+  }
   function pushPreferences(){
     clearTimeout(timer);
-    if(!memory||!api.profile) return updates;
-    const player=api.profile.id,data={options:memory.options||{},tutorial:memory.tutorial3||{}};
-    const json=JSON.stringify(data);
+    if(!memory||!api.profile) return Promise.resolve(true);
+    const player=api.profile.id,owner=memory,rev=revision;
+    const json=JSON.stringify({options:owner.options||{},tutorial:owner.tutorial3||{}});
+    const current=()=>memory===owner&&api.profile?.id===player;
+    // Keep snapshots in order; a delayed response must never acknowledge a newer checkpoint.
+    if(json!==lastSaved) showSave('saving');
     updates=updates.then(async()=>{
-      if(api.profile?.id!==player||json===lastSaved) return;
-      try{await request('/account/preferences',{method:'PUT',data:JSON.parse(json)});lastSaved=json;}
-      catch{errorCode='save_failed';if(ui.view==='account'&&!pending) ui.redraw();}
+      if(!current()) return false;
+      if(json!==lastSaved){
+        try{
+          await request('/account/preferences',{method:'PUT',data:JSON.parse(json),timeout:5000});
+          if(!current()) return false;
+          lastSaved=json;
+        }catch{
+          if(current()&&rev===revision) showSave('failed');
+          return false;
+        }
+      }
+      if(rev===revision) showSave('saved');
+      return true;
     });
     return updates;
   }
+  async function flushPreferences(){
+    // Include changes made while an earlier request was in flight.
+    const owner=memory;
+    let version,ok;
+    do{
+      const saved=pushPreferences();
+      version=revision;ok=await saved;
+    }while(ok&&memory===owner&&version!==revision);
+    return ok;
+  }
+  async function requireSave(){
+    if(!await flushPreferences()) throw Error('save_failed');
+  }
+  window.addEventListener('pagehide',()=>{if(memory) pushPreferences();});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden&&memory) pushPreferences();});
   function refreshPlayer(){
     Object.assign(options,readOptions());
     Object.assign(stats,DEFAULT_STATS,{achievements:[]},store.get('stats'));
@@ -71,10 +114,14 @@ const account=(()=>{
       session=await request('/session');
       if(session.profile){
         api.profile=session.profile;
+        clearTimeout(timer);memory=null;lastSaved='';showSave('saved');
         store.open(api.profile.preferences||{},(key,state)=>{
           if(key!=='options'&&key!=='tutorial3') return;
-          memory=state;
-          clearTimeout(timer);timer=setTimeout(pushPreferences,260);
+          memory=state;revision++;
+          clearTimeout(timer);
+          // Lesson completion is a checkpoint, not a debounced slider adjustment.
+          if(key==='tutorial3') pushPreferences();
+          else {showSave('saving');timer=setTimeout(pushPreferences,260);}
         });
         await Promise.all([loadCampaign(),loadInventory(),loadSurvival(),loadGoals()]);refreshPlayer();ui.close();
       }
@@ -84,7 +131,7 @@ const account=(()=>{
   }
   function leave(code=''){
     game.menu(); clearTimeout(timer);
-    api.profile=null;api.goals=null;goalTab='all';goalMessage='';api.campaign=null;api.inventory=null;api.expedition=null;api.campaignMessage='';api.survivalMessage='';session=null;memory=null;lastSaved='';store.close();
+    api.profile=null;api.goals=null;goalTab='all';goalMessage='';api.campaign=null;api.inventory=null;api.expedition=null;api.campaignMessage='';api.survivalMessage='';session=null;memory=null;lastSaved='';showSave('');store.close();
     refreshPlayer();formMode='login';errorCode=code;ui.open('account');
   }
   function contents({word,esc,button,nav,finishButton}){
@@ -97,7 +144,7 @@ const account=(()=>{
         '<div class="stats-grid">'+[[word('Coins','金币'),p.coins],[word('Diamonds','钻石'),p.diamonds],[word('Parts','装备零件'),p.parts],[word('Pilot XP','飞行员经验'),p.pilotXp],
           [word('Flight minutes','飞行分钟'),Math.floor((t.ticks||0)/3600)],[word('Air victories','击毁'),t.kills||0],
           [word('Clears','通关次数'),t.wins||0],[word('Extractions / flights','撤离 / 生存出击'),(t.exits||0)+' / '+(t.expeditions||0)]].map(([name,value])=>
-          '<div class="stat"><span>'+esc(name)+'</span><strong>'+esc(value)+'</strong></div>').join('')+'</div>'+status+
+          '<div class="stat"><span>'+esc(name)+'</span><strong>'+esc(value)+'</strong></div>').join('')+'</div>'+status+saveIndicator()+
         nav([finishButton(),button('account-password',word('Change password','修改密码')),button('account-logout',word('Sign out','退出登录'))])];
     }
     if(api.profile){
@@ -116,12 +163,17 @@ const account=(()=>{
         '<button class="solid" type="submit">'+(register?word('Register','注册'):word('Sign in','登录'))+'</button>'])+'</form>'];
   }
   function command(action){
+    if(action==='save-retry'){
+      if(errorCode==='save_failed') errorCode='';
+      flushPreferences().then(()=>{if(ui.view==='account'&&!pending) ui.redraw();});
+      return true;
+    }
     if(action==='account'){formMode=api.profile?'profile':formMode;ui.open('account');return true;}
     if(!['account-register','account-login','account-password','account-profile','account-logout'].includes(action)) return false;
     if(pending) return true;
     if(action==='account-logout'){
       pending=true;
-      pushPreferences().then(()=>request('/logout',{method:'POST'})).then(()=>leave())
+      requireSave().then(()=>request('/logout',{method:'POST'})).then(()=>leave())
         .catch(error=>{errorCode=error.message;}).finally(()=>{pending=false;if(ui.view==='account') ui.redraw();});
     }else{
       formMode=action.slice('account-'.length);errorCode='';ui.redraw();
@@ -241,7 +293,7 @@ const account=(()=>{
     pending=true;errorCode='';ui.redraw();
     try{
       if(action==='password'){
-        await pushPreferences();await request('/account/password',{method:'PUT',data});leave('password_changed');return;
+        await requireSave();await request('/account/password',{method:'PUT',data});leave('password_changed');return;
       }
       const hadAccount=action==='login';
       if(!hadAccount) await request('/accounts',{method:'POST',data});
@@ -253,5 +305,5 @@ const account=(()=>{
       if(errorCode==='login_required') session=null;
     }finally{pending=false;if(ui.view==='account') ui.redraw();}
   });
-  return Object.assign(api,{connect,contents,command,request,pendingGoals,awards,rewardClick,loadGoals,launchCampaign,settleCampaign,loadInventory,launchSurvival,abandonSurvival});
+  return Object.assign(api,{connect,contents,command,request,saveIndicator,flushPreferences,pendingGoals,awards,rewardClick,loadGoals,launchCampaign,settleCampaign,loadInventory,launchSurvival,abandonSurvival});
 })();

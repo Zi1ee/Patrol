@@ -112,6 +112,10 @@ const game=(()=>{
   function restart(gesture){
     if(!api.run) return;
     if(api.run.config.ticket&&api.run.expedition){ui.open('survival-prep');return;}
+    if(api.run.practice&&api.phase==='paused'){
+      startRound({...api.run.config,lesson:api.run.training},gesture);
+      return;
+    }
     if(api.run.config.ticket) account.launchCampaign(api.run.config.level,gesture);
     else startRound(api.run.config,gesture);
   }
@@ -741,7 +745,7 @@ const game=(()=>{
       case 'roll':requestRoll();break;
       case 'map':togglePause();ui.open('map');break;
       case 'radar':
-        if(api.run.config.formal) api.run.radar=!api.run.radar;
+        if(api.run.radar!==undefined) api.run.radar=!api.run.radar;
         else {options.radar=!options.radar;store.set('options',options);}
         break;
       case 'look':api.looking=true;break;

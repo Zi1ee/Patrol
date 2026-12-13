@@ -3,7 +3,7 @@ const MOUSE_CODES=Object.freeze(['Mouse0','Mouse1','Mouse2','Mouse3','Mouse4']);
 const KEY_LAYOUT=2;
 const DEFAULT_KEYS=Object.freeze({camera:'Space',launch:'Mouse2',cannon:'Mouse0',target:'Tab',roll:'KeyR',boost:'ControlLeft',powerUp:'Digit1',powerDown:'Digit2',radar:'KeyG',map:'KeyM',look:'AltLeft',gear:'KeyL',left:'KeyA',right:'KeyD',up:'KeyW',down:'KeyS',pause:'Escape',photo:'KeyP',skill:'KeyX',repair:'KeyH',upgrade1:'KeyZ',upgrade2:'KeyC',upgrade3:'KeyV',craft:'KeyB',discard:'KeyJ'});
 const LEGACY_KEYS=Object.freeze({launch:'KeyF',cannon:'KeyG',boost:'ShiftLeft',powerUp:'KeyW',powerDown:'KeyS',radar:'KeyV',left:'ArrowLeft',right:'ArrowRight',up:'ArrowUp',down:'ArrowDown'});
-const DEFAULT_OPTIONS=Object.freeze({difficulty:'normal',language:'zh',flight:'arcade',protect:true,sensitivity:1,inverted:false,quality:'auto',master:.65,engine:.7,combat:.7,muted:true,debug:false,radar:true,day:'sunset',weather:'clear',fuel:false,keys:DEFAULT_KEYS});
+const DEFAULT_OPTIONS=Object.freeze({difficulty:'normal',language:'zh',flight:'arcade',protect:true,sensitivity:1,inverted:false,quality:'auto',master:.65,engine:.7,combat:.7,muted:true,debug:false,radar:true,hudMap:1,hudStatus:1,hudTask:1,day:'sunset',weather:'clear',fuel:false,keys:DEFAULT_KEYS});
 const DEFAULT_STATS=Object.freeze({sorties:0,seconds:0,distance:0,kills:0,shots:0,hits:0,missions:0,score:0,survival:0,rating:0,achievements:[],wins:0});
 const DIFFICULTY=Object.freeze({
   easy:{turn:.63,react:.80,shot:1.10,damage:.58,hp:.85,assist:1.22},
@@ -52,7 +52,7 @@ function readOptions(){
     const saved=savedOptions[key];
     if(choices[key]?.includes(saved)||typeof saved==='boolean'&&typeof defaultValue==='boolean') result[key]=saved;
     if(typeof saved==='number'&&Number.isFinite(saved)&&typeof defaultValue==='number'){
-      result[key]=key==='sensitivity'?Math.max(.4,Math.min(1.8,saved)):Math.max(0,Math.min(1,saved));
+      result[key]=key.startsWith('hud')?Math.max(.7,Math.min(1.4,saved)):key==='sensitivity'?Math.max(.4,Math.min(1.8,saved)):Math.max(0,Math.min(1,saved));
     }
   }
   return {...result,keyLayout:KEY_LAYOUT,keys};

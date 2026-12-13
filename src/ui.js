@@ -80,7 +80,7 @@ const ui=(()=>{
     const counts=stock?.items||{};
     const cost=(key,id)=>Math.min(prep[key],counts[id]||0)*patrolCatalog.items[id].price/patrolCatalog.items[id].pack;
     const risk=prep.insured?0:profile.fitted.reduce((sum,id)=>sum+patrolCatalog.items[id].price,0)+Math.ceil(cost('ammo','cannon')+cost('missiles','missile')+cost('repairs','repairkit'));
-    const amount=(key,inventoryKey,cap,label)=>row(label,'<input type="number" data-prep="'+key+'" min="0" max="'+
+    const amount=(key,inventoryKey,cap,label)=>row(label,itemArt.icon(inventoryKey)+'<input type="number" data-prep="'+key+'" min="0" max="'+
       Math.min(cap,counts[inventoryKey]||0)+'" value="'+Math.min(prep[key],counts[inventoryKey]||0)+'"> <small>'+word('Have ','库存 ')+(counts[inventoryKey]||0)+'</small>');
     return '<p class="modal-copy">'+word('Fly near salvage to collect it. A green extraction gate opens once you collect cargo. Stay inside the zone without taking damage until the timer completes. Gates last 44 s and reopen after 15 s. After your first settlement, a kill is required to earn new loot and coins.','飞近战利品即可拾取。带上货物后绿色撤离区会开启。在区内持续飞行且避开伤害，直到倒计时结束。每个窗口持续 44 秒，关闭 15 秒后刷新。首局结算后，零击毁出击不再获得新物资和货币。')+'</p>'+
       '<div class="stats-grid">'+stat(word('Aircraft','战机'),word(shipName.name,shipName.zh))+stat(word('Hull','机体'),attributes.hp)+
@@ -90,7 +90,7 @@ const ui=(()=>{
         (prep.insured?'<p class="route-copy">'+word('Sparrow, 140 cannon rounds, four missiles and one repair kit. Your warehouse is untouched. First contact at 29 s.','雀鹰、140 发机炮弹、4 枚导弹和 1 个维修组件，不消耗仓库库存。首批敌机在第 29 秒到达。')+'</p>':
         amount('ammo','cannon',140,word('Cannon rounds','机炮弹'))+amount('missiles','missile',6,word('Missiles','导弹'))+amount('repairs','repairkit',3,word('Repair kits','维修组件'))+
         '<p class="route-copy">'+esc(profile.fitted.map(survival.lootName).join(' / '))+' · '+word('A failed or abandoned expedition loses the carried equipment and ammunition. On defeat, the safety pocket retains up to two parts.','失败或中断会损失携带装备与弹药。战斗失败时安全槽最多保留两个零件。')+'</p>')+'</div>':'')+
-      (account.survivalMessage?'<p class="account-status">'+esc(account.survivalMessage)+'</p>':'')+nav([finishButton(),active?
+      flightDeck.legend(esc)+(account.survivalMessage?'<p class="account-status">'+esc(account.survivalMessage)+'</p>':'')+nav([finishButton(),active?
         button('survival-abandon',word('Abandon active flight','放弃未结算任务')):button('survival-launch',word('Enter region','进入区域'),'solid')]);
   }
   function campaignMap(){
@@ -115,14 +115,21 @@ const ui=(()=>{
     return welcome+'<div class="picker"><div class="modes lesson-list">'+tutorial.steps.map((step,i)=>
       '<button type="button" class="mode" data-lesson="'+i+'" aria-pressed="'+(i===lessonIndex)+'"><strong>'+
       (saved.completed.includes(step.id)?'✓ ':'')+esc(pair(step.title))+'</strong></button>').join('')+'</div><div class="options-well">'+
-      '<h3>'+esc(pair(lesson.title))+'</h3><p class="modal-copy">'+esc(pair(lesson.brief))+'</p>'+keyHints(lesson.actions)+
-      '<p class="route-copy">'+saved.completed.length+' / '+tutorial.steps.length+' '+word('completed','已完成')+'</p>'+nav([
+      '<h3>'+esc(pair(lesson.title))+'</h3><p class="modal-copy">'+esc(pair(lesson.brief))+'</p>'+lessonHints(lesson)+
+      '<p class="route-copy">'+saved.completed.length+' / '+tutorial.steps.length+' '+word('completed','已完成')+'</p>'+account.saveIndicator()+nav([
         ...(lesson.demo.length?[button('demonstrate',word('Watch demo','观看演示'))]:[]),button('practice',word('Practice this lesson','单项练习'),'solid')])+
-      '</div></div>'+nav([finishButton(),button('course',saved.completed.length?word('Continue course','继续课程'):word('Start course','开始课程'),'solid')]);
+      '</div></div>'+nav([finishButton(),
+        ...(saved.completed.length&&saved.next<tutorial.steps.length?[button('course-start',word('Replay from lesson 1','从第 1 课重练'))]:[]),
+        button('course',saved.next===tutorial.steps.length?word('Replay course','重练课程'):saved.completed.length?
+          word('Continue · Lesson '+(saved.next+1),'继续课程 · 第 '+(saved.next+1)+' 课'):word('Start course','开始课程'),'solid')]);
   }
   const keyHints=actions=>actions.map(action=>'<kbd title="'+esc(pair(fields[action]))+'">'+esc(formatKey(options.keys[action]))+'</kbd>').join(' ');
+  function lessonHints(step,state){
+    const actions=tutorial.hints(step,state);
+    return step.id==='radar'?actions.map(action=>keyHints([action])).join(' → '):keyHints(actions);
+  }
   function settings(){
-    const tabs=[['flight','Flight','飞行'],['graphics','Graphics','画质'],['audio','Audio','音频'],['controls','Controls','操控']];
+    const tabs=[['flight','Flight','飞行'],['graphics','Graphics','画质'],['hud','Survival HUD','生存界面'],['audio','Audio','音频'],['controls','Controls','操控']];
     let html='<div class="tabs" role="tablist">'+tabs.map(([id,en,zh])=>
       '<button class="tab-button" type="button" role="tab" aria-selected="'+(tab===id)+'" data-tab="'+id+'">'+word(en,zh)+'</button>').join('')+'</div>';
     if(tab==='flight'){
@@ -141,6 +148,8 @@ const ui=(()=>{
         row(word('Time of day','时段'),pick('day',options.day,[['sunset',word('Golden hour','黄昏')],['cycle',word('Dynamic cycle','动态循环')],['dawn',word('Dawn','清晨')],['noon',word('Noon','正午')],['night',word('Night','夜晚')]]))+
         row(word('Weather','天气'),pick('weather',options.weather,[['clear',word('Clear','晴朗')],['cycle',word('Dynamic','动态')],['fog',word('Fog','雾')],['rain',word('Rain','雨')],['storm',word('Storm','雷暴')]]))+
         row(word('Developer metrics','开发指标'),check('debug',options.debug))+'</div>';
+    }else if(tab==='hud'){
+      html+=flightDeck.settings({row,range,button});
     }else if(tab==='audio'){
       html+='<div class="options-well">'+row(word('Mute','静音'),check('muted',options.muted))+
         row(word('Master','总音量'),range('master',options.master,0,1,.05))+
@@ -189,6 +198,7 @@ const ui=(()=>{
       (r.expedition&&!r.practice?'<p class="modal-copy">'+word('Recovered cargo ','带回货物 ')+esc(Object.entries(r.settlement?.cargo||survival.result(r).cargo)
         .map(([id,count])=>survival.lootName(id)+' ×'+count).join(' / ')||word('None','无'))+'</p>':'')+
       (r.settlement&&account.pendingGoals().length?'<p class="reward-unlocked">★ '+word('Rewards ready in the lobby','大厅可领取奖励')+' ×'+account.pendingGoals().length+'</p>':'')+
+      (r.practice&&!r.config.demo?account.saveIndicator():'')+
       (r.settling?'':nav([button('menu',word('Main menu','返回主菜单')),
         ...(r.settlementError&&!r.settlement?[button('retry-settlement',word('Retry settlement','重试结算'))]:[]),
         ...(r.campaign?[button('campaign',word('Chapter map','章节地图'))]:[]),
@@ -215,7 +225,7 @@ const ui=(()=>{
       '<details class="guide-item"><summary>'+word('Instruments and resupply','仪表与补给')+'</summary><p>'+word('Track hull, cannon, missiles and fuel on the left. The radar shows nearby traffic. Fly low over a marked airfield with boost off to repair and resupply in practice modes.','左侧查看机体、机炮、导弹和燃油。雷达显示附近飞机。练习模式中可关闭加力并低空飞越标记机场来维修和补给。')+'</p></details>'+
       '<details class="guide-item"><summary>'+word('Hangar and upgrades','战机与成长')+'</summary><p>'+word('Earn coins and parts from first clears and extra objectives. A perfect score and chapter clears earn diamonds. Plane XP discounts upgrades. Equipping two or four matching modules activates bonuses. Paint is cosmetic.','首次通关、领取成就与任务奖励可得金币和零件。首次三星与完成章节可得钻石。战机经验降低升级金币成本，同系列装备凑齐两件或四件可激活羁绊。涂装只影响外观。')+'</p></details>'+
       '<details class="guide-item"><summary>'+word('Recipe index','合成图鉴')+'</summary><p>'+word('Each hangar recipe consumes two unequipped components, 220 coins and four parts. Field crafting uses the first matching pair in cargo.','机库合成需要两件未装备、未锁定的组件、220 金币和 4 零件。局内合成自动选取第一对匹配的货物。')+'</p>'+
-      Object.values(patrolCatalog.items).filter(x=>x.recipe).map(x=>'<p>'+x.recipe.map(survival.lootName).join(' + ')+' → '+word(x.name,x.zh)+'</p>').join('')+'</details>'+
+      flightDeck.guide(account.inventory,esc)+'</details>'+
       '<details class="guide-item"><summary>'+word('Extraction and loss','撤离与损失')+'</summary><p>'+word('Stay in the green zone for 2.6 s. Taking damage interrupts extraction. Cargo holds six items. Defeat retains at most two parts. Abandoning a flight loses the reserved gear and supplies. Aircraft and paint are permanent.','在绿色区内保持 2.6 秒，受到伤害会中断。货舱有六格，战败最多保留两个零件。放弃、超时未结算会失去带入的装备和物资。战机与涂装永久保留。')+'</p></details>'+
       '<details class="guide-item"><summary>'+word('Missing rewards?','为什么没有收益？')+'</summary><p>'+word('Offline practice and free flights have no payouts. Campaign bonuses are one-time. After the first survival flight, earn a kill for new loot.','离线练习和自由飞行没有正式收益。关卡首次奖励只发一次。首局生存出击结算后，需要击毁敌机才能带回新物资。')+'</p></details>'+
       '<details class="guide-item"><summary>'+word('Flight modes','游玩模式')+'</summary><p>'+word('Free Flight and Dogfight are practice. Clear one campaign level to open the next. Earn additional stars for speed and remaining hull.','自由飞行和空中对战用于练习。闯关通过一关解锁下一关，满足时间与剩余生命条件可加星。')+'</p></details>'+
@@ -225,12 +235,14 @@ const ui=(()=>{
         '<span><i style="color:'+color+'"></i>'+word(en,zh)+'</span>').join('')+'</div></div>'+nav([finishButton(),button('resume',word('Resume flight','继续飞行'),'solid')])];
     return [word('Flight paused','飞行已暂停'),'<div class="stats-grid">'+stat(word('Flight time','飞行时间'),formatTime(game.run.time))+
       stat(word('Mode','模式'),modeTitle(game.run.config.mode))+'</div>'+
-      nav([button('map',word('Tactical map','战术地图')),button('settings',word('Settings','设置')),button('restart',word('Restart','重新开始')),button('menu',word('Main menu','主菜单'))])+
+      (game.run.practice&&!game.run.config.demo?account.saveIndicator():'')+
+      nav([button('map',word('Tactical map','战术地图')),button('settings',word('Settings','设置')),button('restart',game.run.practice?word('Restart lesson','重练本课'):word('Restart','重新开始')),button('menu',word('Main menu','主菜单'))])+
       nav([button('controls',word('Controls','操作说明')),button('resume',word('Resume flight','继续飞行'),'solid')])];
   }
   const history=[];
   function drawDialog(focus){
     const el=dialog(),[title,body]=contents(view);
+    el.dataset.view=view;
     el.classList.toggle('narrow',!['setup','settings','map','controls','lessons','campaign','hangar','survival-prep','achievements'].includes(view));
     el.innerHTML='<header class="dialog-head"><div><small>PATROL 3.0</small><h2 id="dialog-title">'+esc(title)+'</h2></div>'+
       (view==='result'||view==='account'&&account.locked?'':'<button type="button" class="close" aria-label="'+word('Close','关闭')+'" data-cmd="back">×</button>')+'</header><div class="dialog-body">'+body+'</div>';
@@ -240,11 +252,13 @@ const ui=(()=>{
     if(node) node.focus({preventScroll:true});
   }
   function open(page){
+    if(page==='lessons') lessonIndex=tutorial.saves().next%tutorial.steps.length;
     if(view && view!==page && page!=='result' && page!=='pause') history.push(view);
     if(page==='result'||page==='pause') history.length=0;
     view=page;rebinding='';
     drawDialog();
     if(!dialog().open) dialog().showModal();
+    if(page==='lessons') dialog().querySelector('[data-lesson][aria-pressed=true]')?.scrollIntoView({block:'nearest'});
     const first=dialog().querySelector(view==='setup'?'[aria-pressed=true]':view==='pause'?'[data-cmd=resume]':'button');
     first?.focus({preventScroll:true});
   }
@@ -302,8 +316,8 @@ const ui=(()=>{
     info.hidden=!account.inventory;
     if(account.inventory){
       const p=account.profile,plane=patrolCatalog.aircraft[account.inventory.hangar.active];
-      info.innerHTML='<b>✈ '+esc(p.username.slice(0,14))+' · LV '+p.level+'</b><span>'+esc(word(plane.name,plane.zh))+' · '+
-        word('Coins ','金币 ')+p.coins+' · '+word('Diamonds ','钻石 ')+p.diamonds+'</span>';
+      info.innerHTML=itemArt.icon(account.inventory.hangar.active)+'<b>'+esc(p.username.slice(0,14))+' · LV '+p.level+'</b><span>'+esc(word(plane.name,plane.zh))+' · '+
+        itemArt.icon('coins')+word('Coins ','金币 ')+p.coins+' · '+itemArt.icon('diamonds')+word('Diamonds ','钻石 ')+p.diamonds+'</span>';
     }
     if(account.online) $('#brief-nav').insertAdjacentHTML('beforeend',button('account',account.profile?.username||word('ACCOUNT','账号'),'subtle'));
     if(account.inventory) $('#brief-nav').insertAdjacentHTML('afterbegin',button('hangar',word('HANGAR','机库'),'subtle'));
@@ -323,7 +337,7 @@ const ui=(()=>{
     $('#compact-avionics').textContent=compact?word('RADAR','雷达'):word('ENGINE','引擎');
     const instruments=[['HULL','机体'],['GUN','机炮'],['MSL','导弹'],['FUEL','燃油'],['KILLS','击毁'],['THROTTLE','油门']];
     all('.instrument-grid > span').forEach((span,i)=>{span.textContent=pair(instruments[i]);});
-    $('#radar-module figcaption span').textContent=word('RADAR','雷达');
+    flightDeck.sync(game.run);
   }
   function changeOpt(e){
     const field=e.target,name=field.dataset.opt;
@@ -338,6 +352,7 @@ const ui=(()=>{
     store.set('options',options);
     if(name==='language'){refresh();drawDialog('[data-opt=language]');}
     if(name==='quality') game.adjustQuality(0);
+    if(name.startsWith('hud'))flightDeck.scale();
     game.refreshAudio();
   }
   function update(dt){
@@ -380,22 +395,16 @@ const ui=(()=>{
       const lessonHud=$('#lesson-hud');lessonHud.hidden=!step;
       if(step){
         $('#lesson-meter').value=r.trainProgress;
-        if(shownLesson!==r.training||$('#lesson-keys').dataset.keys!==keyHints(step.actions)){
-          $('#lesson-keys').dataset.keys=keyHints(step.actions);
+        const hints=lessonHints(step,r.practice);
+        if(shownLesson!==r.training||$('#lesson-keys').dataset.keys!==hints){
+          $('#lesson-keys').dataset.keys=hints;
           shownLesson=r.training;
-          $('#lesson-keys').innerHTML=keyHints(step.actions);
+          $('#lesson-keys').innerHTML=hints;
           $('#lesson-touch').innerHTML=step.actions.map(action=>'<button type="button" data-lesson-input="'+action+'">'+esc(pair(fields[action]))+'</button>').join('');
         }
       }else shownLesson=-1;
       const cargo=$('#survival-cargo');cargo.hidden=!r.expedition;
-      if(r.expedition){
-        const names=survival.choiceNames(r.expedition);
-        const keys=['upgrade1','upgrade2','upgrade3'];
-        cargo.textContent=word('Cargo ','货舱 ')+r.expedition.cargo.length+'/'+survival.rules.cargo+' · '+r.expedition.cargo.map(survival.lootName).join(' / ')+
-          (names.length?'\n'+names.map((name,i)=>formatKey(options.keys[keys[i]])+' '+name).join(' · '):'')+
-          (r.expedition.cargo.length?'\n'+formatKey(options.keys.discard)+' · '+word('Drop first','丢弃首件'):'')+
-          (r.expedition.cargo.length>1?'\n'+formatKey(options.keys.craft)+' · '+word('Craft matching components','合成匹配组件'):'');
-      }
+      if(r.expedition)flightDeck.cargo(cargo,r.expedition,esc);
       $('#flight-debug').hidden=!options.debug;
       if(options.debug) $('#flight-debug').textContent=Math.round(frameRate)+' FPS / '+(1000/frameRate).toFixed(1)+' ms\n'+
         world.width+' × '+world.height+'  ·  '+drawCalls+' draws\n'+game.screenCount()+' visible  ·  '+game.enemies().length+' foes\n'+
@@ -403,11 +412,12 @@ const ui=(()=>{
     }
     const radar=$('#radar-module');
     radar.hidden=!(r.radar??options.radar);
-    $('#contact-scope').hidden=compact&&cameraMode===2&&window.innerWidth<=530;
-    $('#engine-scope').hidden=!(compact&&cameraMode===2&&window.innerWidth<=530);
+    const expedition=r.config.mode==='survival',showEngine=!expedition&&compact&&cameraMode===2&&window.innerWidth<=530;
+    $('#contact-scope').hidden=showEngine;
+    $('#engine-scope').hidden=!showEngine;
     if(!radar.hidden && radarTick>=.066){
       radarTick=0;
-      game.renderRadar($('#contact-scope'));
+      game.renderRadar($('#contact-scope'),expedition);
       $('#engine-scope').textContent=word('POWER ','功率 ')+Math.round(ship.speed/76*100)+'%\n'+word('FUEL ','燃油 ')+Math.floor(ship.fuel)+'%\n'+word('GEAR ','起落架 ')+(ship.gearDown?word('DOWN','放下'):word('UP','收起'));
     }
   }
@@ -420,7 +430,7 @@ const ui=(()=>{
       '<span>GUN</span><strong id="ammo-num">260</strong><span>MSL</span><strong id="reserve-num">16</strong>'+
       '<span>FUEL</span><strong id="fuel-num">100%</strong><span>KILLS</span><strong id="kills-num">0</strong>'+
       '<span class="small-hide">THROTTLE</span><strong class="small-hide" id="throttle-num">50%</strong>'+
-      '</div><div id="skill-display"></div></section><section id="mission-info"><strong id="objective-name"></strong><span id="objective-value"></span><div id="lesson-hud" hidden><div id="lesson-keys"></div><progress id="lesson-meter" max="1" aria-label="Lesson progress"></progress><div id="lesson-touch"></div></div><div id="survival-cargo" hidden></div></section>'+
+      '</div><div id="skill-display"></div></section><section id="mission-info"><strong id="objective-name"></strong><span id="objective-value"></span><div id="lesson-hud" hidden><div id="lesson-keys"></div><progress id="lesson-meter" max="1" aria-label="Lesson progress"></progress><div id="lesson-touch"></div><span data-save-state="compact" role="status"></span></div><div id="survival-cargo" hidden></div></section>'+
       '<section id="air-target" hidden><strong id="target-title"></strong><span id="target-range"></span><span id="target-weapons"></span><div class="lock-track"><i id="lock-bar"></i></div></section>'+
       '<div id="combat-note" hidden></div><pre id="flight-debug" hidden></pre>'+
       '<figure id="radar-module"><canvas id="contact-scope" width="117" height="108" aria-label="Combat radar"></canvas><pre id="engine-scope" hidden></pre><figcaption><span>RADAR</span><span>0.8 KM</span></figcaption></figure></div>');
@@ -467,6 +477,7 @@ const ui=(()=>{
       }
       const action=b.dataset.cmd;
       if(!action) return;
+      if(action==='hud-reset'){flightDeck.scale(true);drawDialog('[data-cmd=hud-reset]');return;}
       if(account.command(action)) return;
       game.playCue('select');
       if(action==='achievements'&&account.profile) account.loadGoals().then(()=>{if(view==='achievements') drawDialog();}).catch(()=>{});
@@ -484,9 +495,10 @@ const ui=(()=>{
         for(const [key,item] of [['ammo','cannon'],['missiles','missile'],['repairs','repairkit']]) values[key]=Math.min(values[key],stock[item]||0);
         account.launchSurvival(values,e);return;
       }
-      if(['practice','course','demonstrate'].includes(action)){
-        const lesson=action==='course'?(tutorial.saves().next%tutorial.steps.length):lessonIndex;
-        game.startRound({mode:'training',difficulty:'easy',lesson,singleLesson:action!=='course',demo:action==='demonstrate'},e);return;
+      if(['practice','course','course-start','demonstrate'].includes(action)){
+        const course=action==='course'||action==='course-start';
+        const lesson=action==='course-start'?0:course?(tutorial.saves().next%tutorial.steps.length):lessonIndex;
+        game.startRound({mode:'training',difficulty:'easy',lesson,singleLesson:!course,demo:action==='demonstrate'},e);return;
       }
       if(action==='back') back(e);
       if(action==='launch'){

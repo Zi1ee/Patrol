@@ -1,0 +1,204 @@
+/* Last light over the lake: brass edges, terraced mountains and phosphor dials. */
+:root{--amber:#ffc687;--cream:#fff0d9;--mute:#d4bfbc;--edge:#6d5560;--glass:#191725ed;--mint:#9ee4ca}
+button,summary,input,select{touch-action:manipulation}
+button:disabled{cursor:not-allowed}
+:where(summary,button,input,select):focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+.item-art{display:inline-block;vertical-align:middle;width:32px;height:32px;flex:none;pointer-events:none}
+.topbar{background:#1c1924;border-color:#72515a}
+.bottom{background:#1a1721}
+.brand b{color:var(--cream);text-shadow:0 2px #8d514e}
+#brief-nav{gap:clamp(8px,1.4vw,22px)}
+#brief-nav button{color:#e3cdbe;letter-spacing:.03em}
+#brief-nav button:hover{color:var(--amber);box-shadow:0 2px var(--amber)}
+#brief-nav [data-cmd=hangar]{color:var(--mint)}
+#opening .launch h2{letter-spacing:.16em;font-weight:600}
+#opening .desc{color:#fbe4d0;max-width:38ch}
+#pilot-card:not([hidden]){grid-template-columns:44px 1fr;gap:2px 11px;align-items:center;max-width:100%;background:#201926dc;border:1px solid #aa7961;border-left:3px solid var(--amber);box-shadow:3px 3px #2118276b}
+#pilot-card>.item-art{width:44px;height:44px;grid-row:1/3}
+#pilot-card span .item-art{width:18px;height:18px;margin-right:3px}
+#patrol-dialog{background:#241f2c;border:1px solid #936266;box-shadow:0 0 0 3px #211827,6px 8px #17121de0;scrollbar-width:thin;font-size:13px}
+#patrol-dialog::backdrop{background:#100e1ac2}
+.dialog-head{position:relative;isolation:isolate;overflow:hidden;align-items:center;padding:16px 24px;min-height:78px;background:linear-gradient(90deg,#302330 12%,#372738 46%,transparent 86%),radial-gradient(circle 28px at 79% 64%,#ffdc9b 94%,transparent 100%),linear-gradient(#684467,#cd705e 64%,#ffae6f);border-bottom:2px solid #885b60}
+.dialog-head:before,.dialog-head:after{content:"";position:absolute;inset:0 0 -1px 36%;z-index:-1;background:#80465b;clip-path:polygon(0 100%,4% 91%,12% 91%,12% 83%,20% 83%,20% 78%,28% 78%,28% 70%,36% 70%,36% 60%,41% 60%,41% 55%,46% 55%,46% 61%,49% 61%,49% 69%,54% 69%,54% 79%,60% 79%,60% 86%,77% 86%,77% 79%,81% 79%,81% 71%,88% 71%,88% 65%,93% 65%,93% 70%,100% 70%,100% 100%)}
+.dialog-head:after{background:#38293e;inset:28% 0 -1px 44%;transform:scaleX(-1)}
+.dialog-head small{font:12px var(--pixel);color:#ffbb82;letter-spacing:.08em}
+.dialog-head h2{font:500 clamp(20px,3vw,28px)/1.25 var(--pixel);letter-spacing:.015em;margin:4px 0 0;text-shadow:0 2px #392039}
+:lang(zh-CN) .dialog-head h2{font-weight:700;letter-spacing:.08em}
+.dialog-head .close{background:#251b29ed;color:#ffe6ca;border:1px solid #e4ad8d;min-width:36px;min-height:36px;font:22px/1 var(--mono)}
+.dialog-head .close:hover{background:#442b3c}
+.dialog-body{padding:19px 24px 21px}
+.dialog-foot{border-top:1px solid #504050;padding-top:14px}
+.modal-copy,.route-copy{color:#e3d0c9;line-height:1.7}
+.route-copy{min-height:0;font-size:12px}
+.account-status:empty{display:none}
+.tabs{gap:6px;margin-bottom:15px}
+.tab-button,.outline,.bind-key{background:#302736;border-color:#70525b;color:#f6d7bf;font-size:12px}
+.tab-button{padding:8px 14px;flex:auto}
+.tab-button[aria-selected=true],.solid{background:#ffc486;color:#271924;border-color:#ffda9d;box-shadow:inset 0 -3px #c27c58;font-weight:700}
+.solid{padding:11px 18px;letter-spacing:.05em}
+.solid:hover{background:#ffdca7}
+.mode{background:#302736;align-content:center}
+.mode[aria-pressed=true]{background:#48303a;border-color:#edab7a}
+.mode[aria-pressed=true] strong{color:#ffe5b8}
+.mode span,.formrow,.formrow output,.stat span,.options-well h3,.key-grid>label,.bind-key{font-size:12px}
+.mode span{color:#dbc4c4}
+.modes,.picker,.picker>*{min-width:0}
+.options-well{background:#1b1824;border-color:#5d4654;padding:16px}
+.formrow{min-height:28px;gap:9px}
+.formrow input[type=range]{margin-inline-start:auto}
+.formrow output{width:4.5ch;text-align:right;color:var(--mint)}
+input[type=checkbox]{width:17px;height:17px}
+input[type=range]{accent-color:#ffbb7d}
+.stat{background:#1c1a27;border-color:#534454;border-top:2px solid #ad7965;padding:10px}
+.stat strong{font-size:18px}
+.lesson-list .mode{padding:8px 11px}
+.account-form{gap:16px}
+.account-form label{gap:7px}
+.account-form input:not([type=checkbox]){min-height:39px}
+.account-form button{min-height:38px}
+/* Aircraft and illustrated inventory */
+#patrol-dialog[data-view=hangar]{width:min(960px,calc(100vw - 30px))}
+.market-wallet strong,.field-guide span,.gear-title,.manifest,.choice{display:flex;gap:8px;align-items:center}
+.market-wallet{margin-bottom:14px;gap:12px}
+.market-wallet strong{padding:0 12px 0 0;font:600 14px var(--mono);border:0;border-right:1px solid #544252;color:var(--cream)}
+.market-wallet strong:last-child{border-right:0}
+.market-wallet span{font:12px var(--mono);color:#d7bec1}
+.market-wallet .item-art{width:25px;height:25px}
+[data-view=hangar] .picker{grid-template-columns:minmax(0,1.03fr) minmax(0,1fr)}
+[data-view=hangar] .modes{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.mode[data-aircraft]{padding:10px 12px;gap:3px;justify-items:center;text-align:center}
+.mode[data-aircraft] .item-art{width:63px;height:63px}
+.preview-controls{align-items:center;margin:8px 0}
+.preview-controls .item-art{margin-inline-start:auto}
+.preview-controls select{max-width:44%}
+.preview-controls .outline{padding:6px 9px}
+.market-tools{margin-bottom:12px;gap:9px}
+.market-tools select,.market-tools input{max-width:100%;height:33px}
+.market-tools label{display:flex;gap:6px;align-items:center;min-width:0}
+.market-tools input[type=search]{width:145px;min-width:0}
+.market-tools input[type=number]{width:68px}
+.market-list{grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr));gap:12px;max-height:clamp(280px,53dvh,590px);scrollbar-width:thin;scrollbar-color:#916361 #1c1723;padding-right:6px;scroll-padding-block:5px}
+.market-entry{--rank:#cec8c3;background:#1a1724;border:1px solid #584656;border-top:2px solid var(--rank);padding:12px;display:flex;flex-direction:column;min-width:0;font-size:12px}
+.market-entry[data-tier="2"]{--rank:#92d5ad}.market-entry[data-tier="3"]{--rank:#8fbfeb}
+.market-entry[data-tier="4"]{--rank:#d0a2ee}.market-entry[data-tier="5"]{--rank:#ffda77}
+.market-entry[data-tier]{border-left:1px solid #594453}
+.gear-title{gap:12px}
+.gear-title .item-art{width:58px;height:58px;padding:3px;border:1px solid #574653;background:repeating-linear-gradient(0deg,#30293b 0 2px,#2b2536 2px 4px)}
+.gear-title strong{display:block;font-size:15px;color:#ffe8cd;line-height:1.4}
+.gear-title small{font-size:11px;letter-spacing:.04em;color:var(--rank)}
+.market-entry>p{margin:10px 0 13px;line-height:1.55;color:#dcc8c5}
+.market-actions{margin:auto 0 0;gap:5px}
+.market-actions button,.blueprint>button{padding:7px 10px;flex:auto}
+.market-actions [data-order=buy],.blueprint>button:enabled{color:#ffcf97;border-color:#b47a5d;background:#402936}
+.market-actions [data-order=buy]:hover,.blueprint>button:enabled:hover{background:#633c43}
+.market-list.recipes{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+.blueprint>button{margin-top:10px}
+.blueprint>button:disabled{background:#282332;color:#b4a8b6;border-color:#4d4050}
+.material{border-top:1px solid #453648}
+.material summary{display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:8px;padding:7px 4px;cursor:pointer;color:#ffebd0;list-style:none}
+.material summary:hover,.material[open] summary{background:#302737}
+.material summary span:last-child{text-align:right}
+.material summary small{display:block;line-height:1.4;margin-top:2px;font-size:11px;color:#cebcc5}
+.material summary b{font-weight:600}
+.material[data-state=ready] b{color:var(--mint)}
+.material[data-state=short] b{color:#ff977e}
+.material summary span:last-child small{color:#a5c8e3}
+.material i{display:inline-block;width:6px;height:6px;border-right:1.5px solid;border-bottom:1.5px solid;transform:translateY(-2px) rotate(45deg);margin:0 2px}
+.material[open] i{transform:translateY(1px) rotate(225deg)}
+.sources{padding:6px 12px;border-left:2px solid #9cc4d9;background:#252332}
+.sources p{margin:4px 0;line-height:1.55;color:#ead8ce}
+.field-guide{margin:12px 0;background:#1b1926;padding:10px 12px;border:1px solid #524251}
+.field-guide summary{color:var(--amber);cursor:pointer}
+.field-guide>div{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.field-guide span{font-size:12px;color:#efd8cd}
+/* Scaled mock view is live while the game is paused. */
+.hud-editor{display:grid;grid-template-columns:1fr 1.24fr;gap:14px}
+.hud-editor .formrow input[type=range]{width:40%;min-width:0}
+.hud-preview{position:relative;min-height:180px;border:1px solid #956d65;background:radial-gradient(circle 25px at 67% 47%,#ffdc99 95%,transparent),linear-gradient(#564766,#d47562 56%,#804958 56%,#3d354e 79%,#292943)}
+.hud-preview:before{content:"";position:absolute;inset:42% 0 0;background:#49384e;clip-path:polygon(0 15%,24% 25%,24% 31%,35% 31%,35% 39%,45% 39%,45% 100%,100% 100%,100% 18%,87% 18%,87% 12%,79% 12%,79% 32%,68% 32%,68% 100%,0 100%)}
+.hud-preview span{position:absolute;display:grid;place-items:center;font:12px var(--mono);border:1px solid #cd9172;background:#1c1825dc}
+.hud-preview .hudMap{left:9px;top:9px;width:52px;height:52px;transform:scale(var(--hudMap));transform-origin:top left;color:var(--mint);border-color:var(--mint)}
+.hud-preview .hudStatus{left:9px;bottom:9px;width:74px;height:43px;transform:scale(var(--hudStatus));transform-origin:bottom left}
+.hud-preview .hudTask{right:9px;top:9px;width:80px;height:33px;transform:scale(var(--hudTask));transform-origin:top right;color:var(--amber)}
+.hud-preview>.item-art{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)}
+/* Survival has its own layout, including the cockpit view. No overrides for lessons. */
+#skybox.expedition{--gutter:clamp(7px,1.6vw,25px)}
+#skybox.expedition .views,#skybox.expedition #sortie-tools{right:auto;top:var(--gutter);left:48%;transform:translateX(-50%);white-space:nowrap}
+#skybox.expedition #sortie-tools{top:calc(var(--gutter) + 40px)}
+#skybox.expedition #combat-layer #compact-avionics{display:none}
+#skybox.expedition #combat-layer #radar-module,#skybox.expedition #combat-instruments,#skybox.expedition #mission-info{transform:scale(var(--panel-zoom,1));background:var(--glass);box-shadow:2px 3px #190f203d;border:1px solid #c78d76;line-height:1.45}
+#skybox.expedition #combat-layer #radar-module{inset:var(--gutter) auto auto var(--gutter);width:152px;transform-origin:top left;border-color:#91c7b8}
+#skybox.expedition #radar-module figcaption{color:var(--mint);font-size:11px;padding:3px 6px}
+#skybox.expedition #combat-layer #combat-instruments{inset:auto auto var(--gutter) var(--gutter);width:182px;transform-origin:bottom left}
+#skybox.expedition .readout{position:static;opacity:1;padding:6px 9px;border-bottom:1px solid #58434e;line-height:1.3}
+#skybox.expedition .readout strong{font-size:12px}
+#skybox.expedition .readout span{font-size:10px;letter-spacing:.02em;margin-top:2px}
+#skybox.expedition .instrument-grid{background:none;gap:2px 8px;border-left:none;font-size:12px}
+#skybox.expedition .instrument-grid span{font-size:11px}
+#skybox.expedition #skill-display{border-top:1px solid #58434e;color:var(--mint);font-size:10px}
+#skybox.expedition #combat-layer #mission-info{inset:var(--gutter) var(--gutter) auto auto;max-width:none;width:244px;transform-origin:top right;padding:10px 12px;font-size:12px}
+#skybox.expedition #objective-name{color:#ffd097;font-weight:600;letter-spacing:.035em;font-size:13px}
+#skybox.expedition #survival-cargo{padding-top:6px;margin-top:7px;border-top:1px solid #58434e;white-space:normal;font-size:11px;color:#e3d8ff}
+#survival-cargo .item-art{width:21px;height:21px}
+#survival-cargo .manifest{gap:4px;color:#ffdb9d}
+#survival-cargo .cargo-line{color:#dbcde4;margin:3px 0}
+#survival-cargo kbd{font:600 10px var(--mono);color:#201723;background:#fcd097;padding:0 3px}
+#survival-cargo .choice{gap:5px;margin-top:3px;color:var(--mint)}
+#skybox.expedition #air-target{inset:auto var(--gutter) var(--gutter) auto;max-width:32%;background:var(--glass)}
+#skybox.expedition #combat-note{top:max(24%,85px);max-width:30%;left:48%;text-align:center;white-space:normal}
+#skybox.expedition #flight-debug{inset:auto auto var(--gutter) 49%;transform:translateX(-50%);max-width:26%;white-space:pre-wrap;font-size:9px}
+@media(max-width:840px){
+  #skybox.expedition .views button{font-size:9px;padding:4px}
+  #skybox.expedition #sortie-tools{top:calc(var(--gutter) + 32px)}
+  #skybox.expedition #combat-layer #mission-info{width:196px;padding:7px 8px}
+  #skybox.expedition #combat-layer #radar-module{width:124px}
+  #skybox.expedition #combat-layer #combat-instruments{width:155px}
+  #skybox.expedition .instrument-grid{line-height:1.15;font-size:11px}
+  #skybox.expedition .readout strong{font-size:10px}
+  #skybox.expedition #survival-cargo .manifest{flex-wrap:wrap}
+  #skybox.expedition #survival-cargo .item-art{width:17px;height:17px}
+  #skybox.expedition #sortie-tools button{padding:4px}
+  #skybox.expedition #combat-note{font-size:9px}
+  .hud-editor{grid-template-columns:1fr}
+  .market-list.recipes{grid-template-columns:1fr}
+  [data-view=hangar] .modes{grid-template-columns:1fr;align-content:start;max-height:510px;overflow:auto}
+  .mode[data-aircraft]{grid-template-columns:40px 1fr;justify-items:start;text-align:left;column-gap:9px}
+  .mode[data-aircraft] .item-art{grid-row:1/3;width:40px;height:40px}
+}
+@media(max-width:600px){
+  .dialog-head{min-height:62px;padding:10px 14px}
+  .dialog-body{padding:12px}
+  .tabs{gap:4px}
+  .tab-button{padding:7px;font-size:11px}
+  .market-wallet,.market-wallet strong{gap:5px}
+  .market-wallet strong{font-size:12px;padding-right:5px}
+  .market-wallet .item-art{width:20px;height:20px}
+  .market-entry{padding:9px}
+  .market-list{padding-right:2px}
+  .field-guide>div{grid-template-columns:repeat(2,1fr)}
+  [data-view=hangar] .picker{grid-template-columns:1fr}
+  [data-view=hangar] .modes{grid-template-columns:1fr 1fr;max-height:210px}
+  .mode[data-aircraft]{grid-template-columns:32px 1fr;column-gap:5px;font-size:12px;padding:6px}
+  .mode[data-aircraft] .item-art{width:32px;height:32px}
+  .mode[data-aircraft] span{font-size:10px}
+  #skybox.expedition .views{flex-direction:column;width:23%;top:var(--gutter)}
+  #skybox.expedition .views button{width:100%}
+  #skybox.expedition #sortie-tools{top:calc(var(--gutter) + 82px);flex-wrap:wrap;justify-content:center;gap:3px;width:24%}
+  #skybox.expedition #combat-note{top:146px}
+  #skybox.expedition #combat-layer #mission-info{width:177px;font-size:11px}
+  #skybox.expedition #combat-layer #radar-module{width:115px}
+}
+@media(max-height:600px){
+  #opening .launch{transform:none}#opening .launch p{margin-bottom:8px}
+  #opening .launch h1{font-size:60px;margin-bottom:12px}
+  #opening .launch h2{margin-bottom:6px}
+  #opening #pilot-card{margin:5px 0 8px}
+  #skybox.expedition .instrument-grid{grid-template-columns:1fr auto 1fr auto;line-height:1.1;font-size:10px;padding:5px}
+  #skybox.expedition .instrument-grid .small-hide{display:block}
+  #skybox.expedition .health-track{display:none}
+  #skybox.expedition .instrument-grid span{font-size:10px}
+}
+@media(pointer:coarse){
+  #skybox.live.expedition #touch{top:auto;right:var(--gutter);bottom:var(--gutter);flex-wrap:wrap;justify-content:flex-end;max-width:55%}
+  #skybox.live.expedition #air-target{bottom:calc(var(--gutter) + 70px)}
+}
