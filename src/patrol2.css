@@ -91,6 +91,40 @@ input[type=checkbox]{accent-color:var(--amber)}
 #sortie-load{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:4;background:#251e29;border:1px solid #ab7870;padding:15px 18px;color:#fff1d5;font:400 15px var(--pixel)}
 #compact-avionics{display:none}
 .live.ended,.live.paused{cursor:default}
+.lesson-list{max-height:330px;overflow:auto;align-content:start;scrollbar-color:var(--edge) var(--well)}
+.lesson-list .mode{padding:6px 9px}
+.guide-item{border-bottom:1px solid var(--edge);color:#e0c5b2;padding:8px 0;margin-bottom:8px}
+.guide-item summary{cursor:pointer;color:var(--amber)}
+.guide-item p{margin:8px 0 2px;line-height:1.5}
+#lesson-keys{display:flex;gap:4px;flex-wrap:wrap;margin-top:5px}
+#lesson-keys kbd,.options-well kbd{color:#251921;background:#f1c88e;padding:2px 4px}
+#lesson-meter{width:100%;height:5px;accent-color:var(--moss)}
+#lesson-touch{display:none;gap:4px;flex-wrap:wrap}
+.account-form{display:grid;gap:12px}
+.account-form label{display:grid;gap:4px;color:#f1d6bc}
+.account-form input:not([type=checkbox]){width:100%;box-sizing:border-box;background:var(--well);border:1px solid var(--edge);padding:8px;color:var(--cream);font:inherit}
+.account-form label.account-reveal{display:flex;align-items:center;gap:6px}
+.account-status{color:#ffad97;min-height:1.25em}
+.star-goals{padding-left:20px;color:#efd0a3;line-height:1.55}
+.market-wallet,.market-tools,.market-actions,.preview-controls{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.market-wallet strong{border:1px solid var(--edge);padding:6px 9px;color:var(--amber);font-weight:500}
+.market-tools{align-items:center}
+.market-tools input[type=search]{color:var(--cream);border:1px solid var(--edge);background:var(--well);padding:5px;font:inherit}
+.market-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;max-height:350px;overflow:auto}
+.market-entry{background:var(--well);border:1px solid var(--edge);border-left:3px solid #ded4cb;padding:9px;font-size:11px}
+.market-entry[data-tier="2"]{border-left-color:#91bc8d}.market-entry[data-tier="3"]{border-left-color:#84b7e1}
+.market-entry[data-tier="4"]{border-left-color:#b788d8}.market-entry[data-tier="5"]{border-left-color:#f3ce79}
+.market-entry small,.market-entry p{color:var(--mute)}.market-entry strong{color:#f1d4ba}
+#aircraft-preview{width:100%;height:auto;position:static;image-rendering:pixelated}
+.aircraft-spec{margin:8px 0}.aircraft-spec div{display:flex;justify-content:space-between;gap:6px;border-bottom:1px solid #403442;padding:4px 0}
+.aircraft-spec dd{margin:0;color:#f3d6ae}
+#skill-display{background:#211b27d0;color:#e9c7aa;padding:4px 8px;font-size:9px}
+#survival-cargo{margin-top:5px;color:#d6c7ff;white-space:pre-line}
+.photo #camera,.photo #readout,.photo #touch{visibility:hidden}
+@media(pointer:coarse){
+  #lesson-touch{display:flex;pointer-events:auto}
+  #lesson-touch button{padding:4px 6px;border:1px solid var(--edge);background:var(--console);color:var(--cream);touch-action:none}
+}
 @media(max-width:1070px){.combat-key{display:none}}
 @media(max-width:730px){
   #brief-nav{gap:10px;font-size:10px}#sortie-tools,#radar-module,#air-target{right:19px}
@@ -123,3 +157,12 @@ input[type=checkbox]{accent-color:var(--amber)}
 }
 :lang(zh-CN){--mono:"IBM Plex Mono","Microsoft YaHei",monospace;--pixel:"Silkscreen","Microsoft YaHei",monospace}
 @media(pointer:coarse){:lang(zh-CN) .bottom:before{content:"拖动转向"}}
+
+#pilot-card:not([hidden]){display:grid;gap:6px;color:var(--cream);font-size:12px;margin:-12px 0 17px;padding:8px 12px;border-left:3px solid var(--amber);background:#211925ac;width:max-content}
+#pilot-card b,.reward-unlocked,#brief-nav .ready-reward{color:var(--amber)}
+.reward-unlocked{animation:newReward .4s ease-out}
+@keyframes newReward{from{opacity:.1;transform:translateY(6px)}}
+.goal-line{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px}
+.goal-line progress{min-width:0;flex:1;height:7px;accent-color:var(--moss)}
+.goal-line .solid{padding:5px 9px}
+@media(max-width:950px){.tools{min-width:0}#brief-nav{min-width:0;overflow-x:auto;white-space:nowrap;scrollbar-width:thin}#brief-nav button:first-child{display:block}#brief-nav button{flex-shrink:0}.brand{margin-right:12px}.tools .sound{flex-shrink:0}}

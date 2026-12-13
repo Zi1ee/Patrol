@@ -31,5 +31,5 @@ const dir=resolve(root,'dist');
 await mkdir(dir,{recursive:true});
 const licenses=await Promise.all(['src/fonts/Silkscreen-OFL.txt','src/fonts/IBM-Plex-Mono-OFL.txt'].map(read));
 const html=output.join('')+'\n<!-- Bundled font licenses\n'+licenses.join('\n\n')+'\n-->\n';
-await writeFile(resolve(dir,'Patrol.html'),html);
-console.log('Built dist/Patrol.html ('+Buffer.byteLength(html)+' bytes)');
+await writeFile(resolve(dir,'Patrol-3.html'),html);
+console.log('Built dist/Patrol-3.html ('+Buffer.byteLength(html)+' bytes)');

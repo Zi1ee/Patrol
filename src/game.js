@@ -24,6 +24,7 @@ const game=(()=>{
     input.x=input.y=input.axisX=input.axisY=0;input.u=input.v=.5;
     api.pointerGun=false;api.touchOrigin=null;api.looking=false;
     lookX=lookY=0;
+    if(api.run) api.run.pendingCommands=0;
     all('#touch button').forEach(b=>b.classList.remove('active'));
   }
   function clearRound(){
@@ -41,13 +42,14 @@ const game=(()=>{
     resetPlayer();
   }
   function openSetup(view=1){
+    if(account.locked){ui.open('account');return;}
     if(typeof view==='number') menuCam=view;
     ui.open('setup');
   }
   function menu(){
     if(api.run?.time>0) saveRun();
     clearRound();
-    api.phase='menu';started=false;
+    api.phase='menu';started=false;if(lakeField) setField(lakeField);
     releasePointer();
     skybox.classList.remove('live','paused','ended');
     selectCamera(1);blendTime=1;
@@ -55,11 +57,15 @@ const game=(()=>{
     if(ready) $('#launch').focus({preventScroll:true});
   }
   function startRound(config,gesture){
+    if(account.locked){ui.open('account');return;}
     if(!ready || api.phase==='loading') return;
-    if(api.run?.time>0) saveRun();
-    clearRound();started=false;
     const mode=MODES.includes(config.mode)?config.mode:'free';
-    const difficulty=DIFFICULTY[config.difficulty]?config.difficulty:'normal';
+    const level=mode==='campaign'?campaign.level(config.level):null;
+    if(mode==='campaign'&&!level) return;
+    if(api.run?.time>0) saveRun();
+    if(config.formal) clock=0;
+    clearRound();started=false;
+    const difficulty=level?.difficulty||(DIFFICULTY[config.difficulty]?config.difficulty:'normal');
     const seed=Number(config.seed)>>>0 || (0x70617472+Math.imul(++serial,2654435761))>>>0;
     rng=seed;
     const chosen={...config,mode,difficulty,seed,count:clamp(Number(config.count)||3,1,8)};
@@ -67,29 +73,51 @@ const game=(()=>{
     if(!options.muted && !sound) toggleSound(true);
     api.phase='loading'; ui.close();ui.refresh();
     capturePointer(gesture);
-    requestAnimationFrame(()=>{
+    const region=mode==='survival'?'basin':mode==='free'?config.region||'lake':'lake';
+    loadField(region,seed).then(()=>requestAnimationFrame(()=>{
       if(api.phase!=='loading') return;
+      ship.p[1]=Math.max(ship.p[1],surface(ship.p[0],ship.p[2])+18);
+      if(mode==='free'&&Number(chosen.altitude)>0){
+        const minimum=surface(ship.p[0],ship.p[2])+12;
+        ship.p[1]=clamp(Number(chosen.altitude)/FEET_PER_UNIT,minimum,222);
+      }
       api.run={config:chosen,profile:DIFFICULTY[difficulty],seed,time:0,distance:0,score:0,kills:0,shots:0,hits:0,taken:0,
-        ammo:WEAPONS.cannon.ammo,reserve:WEAPONS.missile.reserve,target:null,lock:0,lockConfirmed:false,
+        ammo:WEAPONS.cannon.ammo,reserve:WEAPONS.missile.reserve,target:null,lock:0,lockConfirmed:false,gunTarget:null,gunLock:0,damage:0,weaponKills:{},
         note:null,impact:null,shake:0,finish:null,wave:0,nextWave:0,training:0,trainProgress:0,
         usedGun:false,usedMissile:false,runwaySeconds:0,refuelling:false,lowSeconds:0,
-        totalSaved:false,hasFuel:mode!=='training'&&(mode!=='free'||options.fuel),lastKill:-99,seenCamera:menuCam,
+        totalSaved:false,hasFuel:mode!=='training'&&(mode!=='free'||(chosen.fuel??options.fuel)),lastKill:-99,seenCamera:menuCam,
         aliveTime:0,currentMission:null,events:{},oldPosition:[...ship.p]};
-      if(mode==='survival') nextWave();
+      if(chosen.formal){api.run.trace=[];api.run.radar=true;}
+      loadout.setup(api.run);
+      if(mode==='survival') survival.start(api.run);
       if(mode==='dogfight'){
         if(chosen.mission && globalThis.patrolMissions) patrolMissions.start(chosen.mission);
         else spawnGroup(chosen.count,false);
       }
       if(mode==='free' && chosen.enemies) spawnGroup(chosen.count,false);
-      beginFlight();selectCamera(menuCam);blendTime=1;camera=cameraAt(0,true);
+      if(mode==='free'&&chosen.drones) createActor('enemy',safePoint(488,59,747),{dummy:true,drone:true,title:'TARGET 01',hp:45});
+      if(level) campaign.start(api.run,level.id);
+      beginFlight();selectCamera(chosen.formal?1:menuCam);blendTime=1;camera=cameraAt(0,true);
+      if(level) api.run.campaign.views.add(cameraMode);
+      if(mode==='training') tutorial.start(api.run,chosen.lesson??0);
       skybox.classList.remove('paused','ended');
-      api.phase='playing';stats.sorties++;
+      api.phase='playing';
+      if(!chosen.demo) stats.sorties++;
       unlock('flight');ui.refresh();emit('sortie',chosen);
+    })).catch(error=>{
+      menu();console.error(error);
+      if(chosen.ticket&&mode==='survival') ui.open('survival-prep');
     });
   }
-  function restart(gesture){ if(api.run) startRound(api.run.config,gesture); }
+  function restart(gesture){
+    if(!api.run) return;
+    if(api.run.config.ticket&&api.run.expedition){ui.open('survival-prep');return;}
+    if(api.run.config.ticket) account.launchCampaign(api.run.config.level,gesture);
+    else startRound(api.run.config,gesture);
+  }
   function togglePause(gesture){
     if(api.phase==='playing'){
+      tutorial.action(api.run,'pause');
       api.phase='paused';releasePointer();clearInput();skybox.classList.add('paused');
       ui.open('pause');ui.refresh();refreshAudio();
     }else if(api.phase==='paused'){
@@ -102,21 +130,23 @@ const game=(()=>{
     const run=api.run;
     if(!run || run.finish || !api.playing) return;
     run.finish={won,reason};
+    if(run.campaign) run.finish.stars=campaign.finish(run,won);
     if(won && run.taken===0) unlock('clean');
     if(won && run.currentMission){
       stats.missions++;
       run.rating=clamp(Math.floor(100-run.taken*.45-run.time*.08+run.kills*3),1,100);
       stats.rating=Math.max(stats.rating,run.rating);
     }
-    if(won) stats.wins++;
+    if(won&&!run.config.demo) stats.wins++;
     saveRun();
     api.phase='end';releasePointer();clearInput();skybox.classList.add('ended');skybox.classList.remove('paused');
     playCue(won?'victory':'failure');
     ui.open('result');ui.refresh();emit('result',run.finish);
+    if(run.config.formal&&run.config.ticket) account.settleCampaign(run);
   }
   function saveRun(){
     const r=api.run;
-    if(!r || r.totalSaved) return;
+    if(!r || r.totalSaved || r.config.demo) return;
     stats.seconds+=r.time;stats.distance+=r.distance;
     stats.kills+=r.kills;stats.shots+=r.shots;stats.hits+=r.hits;
     if(r.config.mode==='survival'){
@@ -126,11 +156,13 @@ const game=(()=>{
     r.totalSaved=true;store.set('stats',stats);
   }
   function unlock(name){
+    if(api.run?.config.demo) return;
     if(stats.achievements.includes(name)) return;
     stats.achievements.push(name);store.set('stats',stats);
     if(name!=='flight') emit('achievement',name);
   }
   function worldReady(){
+    api.sites.length=0;
     const places=[['CINDER FIELD','余烬机场',675,820],['ELM STATION','榆林基地',295,569],['GOLDWATER','金水镇',721,360]];
     for(let index=0;index<places.length;index++){
       const [name,zh,px,pz]=places[index];
@@ -156,7 +188,7 @@ const game=(()=>{
     const hp=params.hp||(team==='friend'?88:100*r.profile.hp);
     const a={id,team,title,p:[...p],home:[...p],yaw:params.yaw??Math.PI+.08,bank:0,pitch:0,
       speed:params.drone?31:38,hp,maxHp:hp,radius:4.4,alive:true,state:'PATROL',stateAge:0,recheck:0,
-      ground:false,patrol:id*.42,contact:null,gunAt:.8+random(),hitFlash:0,damageClock:0,
+      nextShield:params.threat>=3?r.time+4:Infinity,shield:0,ground:false,patrol:id*.42,contact:null,gunAt:.8+random(),hitFlash:0,damageClock:0,
       drone:!!params.drone,escort:!!params.escort,raid:!!params.raid,pose:params.pose||null,params};
     active.push(a);emit('spawn',a);return a;
   }
@@ -171,14 +203,6 @@ const game=(()=>{
     return group;
   }
   function enemies(){return active.filter(a=>a.alive&&a.team==='enemy');}
-  function nextWave(){
-    const r=api.run;
-    r.wave++;
-    const level=Object.keys(DIFFICULTY).indexOf(r.config.difficulty);
-    spawnGroup(clamp(r.wave+1+Math.floor(level*.7),2,8),r.wave>1,{wave:r.wave});
-    r.nextWave=0;
-    notify(['WAVE '+r.wave,'第 '+r.wave+' 波'],2.5,'team');emit('wave',r.wave);
-  }
   function changedState(actor,state){
     if(actor.state===state) return;
     actor.state=state;actor.stateAge=0;
@@ -209,6 +233,10 @@ const game=(()=>{
     return true;
   }
   function updateActor(a,dt){
+    if(a.params.dummy){damageTrail(a,dt);return;}
+    if(a.params.threat>=3&&api.run.time>=a.nextShield){
+      a.shield=a.params.threat===4?36:19;a.nextShield=api.run.time+21;
+    }
     const r=api.run,diff=r.profile;
     a.stateAge+=dt;a.recheck-=dt;a.gunAt-=dt;
     const life=a.hp/a.maxHp;
@@ -255,7 +283,7 @@ const game=(()=>{
     }else goal=safePoint(a.home[0]+Math.sin(angle)*73,a.home[1]+Math.sin(angle*.8)*11,a.home[2]-Math.cos(angle)*79);
     const [yaw,pitch]=headingTo(a.p,goal);
     const turn=clamp(nearAngle(a.yaw,yaw),-1.1,1.1);
-    const maxTurn=diff.turn*(a.drone?.64:1)*(life<.5?.78:1)*(a.state==='EVADE'?1.30:1);
+    const maxTurn=diff.turn*(a.params.turn??1)*(a.drone?.64:1)*(life<.5?.78:1)*(a.state==='EVADE'?1.30:1);
     const ahead=add(a.p,mul(facing,23+a.speed*.45));
     const danger=surface(ahead[0],ahead[2])+10-ahead[1];
     a.yaw+=clamp(turn*1.6,-maxTurn,maxTurn)*dt;
@@ -294,10 +322,49 @@ const game=(()=>{
     const r=api.run, a=r.target;
     if(!a?.alive){r.target=null;r.lock=0;r.lockConfirmed=false;return;}
     const d=sub(a.p,ship.p),dir=frameAxes(ship.yaw,ship.pitch,0).f;
-    const valid=length(d)<305 && dot(normalize(d),dir)>.76 && visibleLine(ship.p,a.p);
+    const valid=length(d)<305*r.build.lock && dot(normalize(d),dir)>.76 && visibleLine(ship.p,a.p);
     r.lock=clamp(r.lock+dt*(valid?1.05*r.profile.assist:-.86),0,1);
     if(r.lock===1&&!r.lockConfirmed){r.lockConfirmed=true;playCue('lock');emit('lock',a);}
     if(r.lock<.83) r.lockConfirmed=false;
+  }
+  const assistSlope=Math.tan(GUN_ASSIST.angle*Math.PI/180);
+  function gunLineClear(p){
+    const divisions=Math.ceil(distance(ship.p,p)/4);
+    for(let i=1;i<divisions;i++){
+      const q=mixV(ship.p,p,i/divisions);
+      if(q[1]<=surface(q[0],q[2])+.35) return false;
+    }
+    return true;
+  }
+  function gunCandidate(target,axes){
+    if(!target?.alive||target.team!=='enemy') return null;
+    const offset=sub(target.p,ship.p), depth=dot(offset,axes.f), range=length(offset);
+    if(depth<=0||range>GUN_ASSIST.range*api.run.build.lock) return null;
+    const x=Math.abs(dot(offset,axes.r)),y=Math.abs(dot(offset,axes.u));
+    if(Math.max(x,y)>depth*assistSlope||!gunLineClear(target.p)) return null;
+    return range/GUN_ASSIST.range+Math.hypot(x,y)/depth*2;
+  }
+  function updateGunLock(dt){
+    const r=api.run,axes=frameAxes(ship.yaw,ship.pitch,0);
+    let next=null, best=Infinity;
+    const consider=a=>{
+      const score=gunCandidate(a,axes);
+      if(score===null) return;
+      const weighted=score-(a===r.target?1.16:0)-(a===r.gunTarget?1.42:0);
+      if(weighted<best){next=a;best=weighted;}
+    };
+    for(const a of active) consider(a);
+    r.currentMission?.objects?.forEach(consider);
+    const old=r.gunTarget;
+    r.gunTarget=next;
+    r.gunReason='';
+    if(!next&&r.target?.alive){
+      if(distance(r.target.p,ship.p)>GUN_ASSIST.range*r.build.lock) r.gunReason=textFor('OUT OF RANGE','超出射程');
+      else if(!gunLineClear(r.target.p)) r.gunReason=textFor('TERRAIN','地形遮挡');
+    }
+    r.gunLock=next?Math.min(GUN_ASSIST.acquire,(old===next?r.gunLock:0)+dt):0;
+    if(next&&r.gunLock===GUN_ASSIST.acquire&&old===next&&!r.gunReady) playCue('select');
+    r.gunReady=r.gunLock===GUN_ASSIST.acquire;
   }
   function launchMissile(actor,target,direction,position,player){
     if(missiles.length>=32) return false;
@@ -309,26 +376,38 @@ const game=(()=>{
     if(!weaponsAllowed()||clock-lastLaunch<WEAPONS.missile.interval) return;
     const i=engineSlots.findIndex(t=>t===0),r=api.run;
     if(i<0){notify(['RACK RELOADING','挂架正在补弹'],.72);return;}
-    if(r.reserve<1){notify(['NO MISSILES','导弹已耗尽'],.8);playCue('dry');return;}
+    const infinite=r.config.mode==='free'&&r.config.infinite;
+    if(r.reserve<1&&!infinite){notify(['NO MISSILES','导弹已耗尽'],.8);playCue('dry');return;}
     const axes=frameAxes(ship.yaw,ship.pitch,ship.bank+ship.roll);
     if(launchMissile(ship,r.lockConfirmed?r.target:null,axes.f,localToWorld(axes,ship.p,pylons[i]),true)){
       lastLaunch=clock;engineSlots[i]=WEAPONS.missile.reload;
-      r.reserve--;r.shots++;r.usedMissile=true;syncRack();emit('launch',r.target);
+      if(!infinite) r.reserve--;
+      r.shots++;r.usedMissile=true;syncRack();emit('launch',r.target);
     }
   }
-  function shoot(owner,direction,isPlayer){
+  function shoot(owner,direction,isPlayer,tracer=false){
     if(shots.length>=180) return false;
     const shot=shotPool.pop()||{}, p=add(owner.p,mul(direction,5.25));
-    Object.assign(shot,{owner,team:owner.team,p,dir:direction,age:0,player:isPlayer});
+    Object.assign(shot,{owner,team:owner.team,p,dir:direction,age:0,player:isPlayer,tracer});
     shots.push(shot);spawn(p,mul(direction,16),.095,isPlayer?.95:.78,'hot');
     playCue(isPlayer?'gun':'remoteGun',p);return true;
   }
   function playerGun(){
     const r=api.run;
     if(!weaponsAllowed()||ship.gunAt>0) return;
-    if(r.ammo<1){ship.gunAt=.36;playCue('dry');notify(['CANNON EMPTY','机炮弹药已耗尽'],.7);return;}
-    if(shoot(ship,frameAxes(ship.yaw,ship.pitch,0).f,true)){
-      r.ammo--;r.shots++;r.usedGun=true;ship.gunAt=WEAPONS.cannon.interval;
+    const infinite=r.config.mode==='free'&&r.config.infinite;
+    if(r.ammo<1&&!infinite){ship.gunAt=.36;playCue('dry');notify(['CANNON EMPTY','机炮弹药已耗尽'],.7);return;}
+    const axes=frameAxes(ship.yaw,ship.pitch,0);
+    const assisted=r.gunReady&&gunCandidate(r.gunTarget,axes)!==null?r.gunTarget:null;
+    const direction=assisted?normalize(sub(assisted.p,ship.p)):axes.f;
+    if(shoot(ship,direction,true,!!assisted)){
+      if(!infinite) r.ammo--;
+      r.shots++;r.usedGun=true;ship.gunAt=WEAPONS.cannon.interval;
+      ship.gunAt/=r.build.gunRate*(r.build.skill==='rapid'&&r.skillUntil>r.time?1.28:1);
+      if(assisted){
+        hurt(assisted,WEAPONS.cannon.damage*r.build.gunDamage,true,assisted.p,'cannon');
+        spawn(assisted.p,mul(direction,-7),.35,.7,'ember');
+      }
     }
   }
   function groundT(a,b){
@@ -374,7 +453,8 @@ const game=(()=>{
       const m=missiles[i];
       m.age+=dt;m.smoke+=dt;m.speed=Math.min(WEAPONS.missile.speed,m.speed+78*dt);
       if(m.age>.19 && m.target?.alive){
-        m.f=normalize(mixV(m.f,normalize(sub(m.target.p,m.p)),clamp(dt*2.15,0,1)));
+        const boost=m.player?api.run.build.tracking*(api.run.build.skill==='guidance'&&api.run.skillUntil>api.run.time?1.3:1):1;
+        m.f=normalize(mixV(m.f,normalize(sub(m.target.p,m.p)),clamp(dt*2.15*boost,0,1)));
       }else if(!m.target?.alive) m.f=normalize(add(m.f,V(0,-dt*(m.age<.18?.83:.29),0)));
       const p=add(m.p,mul(m.f,m.speed*dt));
       if(m.smoke>.037){
@@ -385,7 +465,7 @@ const game=(()=>{
       const hit=collision(m,p,WEAPONS.missile.contact);
       if(hit?.actor){
         burst(hit.p,.67);
-        hurt(hit.actor,WEAPONS.missile.damage*(m.player?1:api.run.profile.damage*.68),m.player,hit.p);
+        hurt(hit.actor,WEAPONS.missile.damage*(m.player?api.run.build.missileDamage:api.run.profile.damage*.68),m.player,hit.p,'missile');
       }else if(hit){
         hit.p[1]=surface(hit.p[0],hit.p[2]);impact(hit.p,getGround(hit.p[0],hit.p[2])<=.02);
         if(m.player) api.run.impact={p:hit.p,time:1.65,label:['IMPACT','已命中地面']};
@@ -399,12 +479,12 @@ const game=(()=>{
     for(let i=shots.length-1;i>=0;i--){
       const s=shots[i];s.age+=dt;
       const p=add(s.p,mul(s.dir,(WEAPONS.cannon.speed+s.owner.speed*.2)*dt));
-      const hit=collision(s,p,WEAPONS.cannon.contact);
+      const hit=s.tracer?null:collision(s,p,WEAPONS.cannon.contact);
       if(hit?.actor){
-        hurt(hit.actor,WEAPONS.cannon.damage*(s.player?1:s.team==='friend'?.88:api.run.profile.damage*.85),s.player,hit.p);
+        hurt(hit.actor,WEAPONS.cannon.damage*(s.player?api.run.build.gunDamage:s.team==='friend'?.88:api.run.profile.damage*.85),s.player,hit.p,'cannon');
         spawn(hit.p,mul(s.dir,-7),.35,.7,'ember');
       }else if(hit && shots.length<70) spawn(hit.p,V(0,5,0),.27,.82,getGround(hit.p[0],hit.p[2])<0?'spray':'ember');
-      if(hit||s.age>WEAPONS.cannon.life){
+      if(hit||s.age>(s.tracer ? .14 : WEAPONS.cannon.life)){
         recycleShot(s);shots[i]=shots.at(-1);shots.pop();
       }else s.p=p;
     }
@@ -412,20 +492,48 @@ const game=(()=>{
   function notify(label,duration=1.6,style='normal'){
     if(api.run) api.run.note={label,time:duration,style};
   }
-  function hurt(actor,damage,byPlayer,p=actor.p){
+  function hurt(actor,damage,byPlayer,p=actor.p,kind='other'){
     if(!actor.alive) return;
     const r=api.run;
+    if(actor===ship&&r.config.mode==='free'&&r.config.invulnerable) return;
+    if(actor===ship){
+      if((kind==='collision'||kind==='terrain')&&r.bumpShield>0){
+        r.bumpShield--;notify(['IMPACT BUFFER USED','碰撞防护已消耗'],1.2,'team');return;
+      }
+      if(kind!=='terrain'){
+        if(kind==='missile'&&r.ward>0){r.ward--;notify(['DEFENSE CHARGE USED','防御次数已消耗'],1.2,'team');return;}
+        const blocked=Math.min(r.shield,damage);
+        r.shield-=blocked;damage=(damage-blocked)*(1-r.build.armor);
+        if(blocked>0) notify(['SHIELD −'+Math.ceil(blocked),'护盾吸收 '+Math.ceil(blocked)],1.1,'team');
+        if(damage<=0) return;
+      }
+      r.lastDamage=r.time;
+    }else{
+      const absorbed=Math.min(actor.shield||0,damage);
+      if(absorbed>0){
+        actor.shield-=absorbed;damage-=absorbed;
+        if(byPlayer) notify(['ENEMY SHIELD −'+Math.ceil(absorbed),'敌方护盾吸收 '+Math.ceil(absorbed)],.7,'team');
+        if(damage<=0) return;
+      }
+      damage*=1-clamp(actor.params?.armor??0,0,.6);
+    }
+    const applied=Math.min(actor.hp,damage);
     actor.hp=Math.max(0,actor.hp-damage);actor.hitFlash=.18;
     if(byPlayer){
-      r.hits++;r.score+=5;r.impact={p:[...p],time:.8,label:['HIT','命中']};
+      r.hits++;r.damage+=applied;r.score+=5;r.impact={p:[...p],time:.8,label:['HIT −'+Math.ceil(applied),'命中 −'+Math.ceil(applied)]};
+      tutorial.weaponHit(r,actor,kind);
       notify(['HIT','命中'],.65);playCue('confirm');
     }
     if(actor===ship){
       r.taken+=damage;r.shake=Math.min(1,r.shake+.42);
-      notify(['TAKING FIRE','遭到攻击'],1.3,'danger');playCue('damage',p);
+      if(r.note?.style!=='team') notify(['TAKING FIRE','遭到攻击'],1.3,'danger');
+      playCue('damage',p);
     }
     emit('hit',{actor,damage,byPlayer});
-    if(actor.hp===0) destroy(actor,byPlayer);
+    if(actor.hp===0){
+      if(byPlayer) r.weaponKills[kind]=(r.weaponKills[kind]||0)+1;
+      destroy(actor,byPlayer);
+    }
   }
   function burst(p,strength=1){
     spawn(p,V(),.57,6.4*strength,'flash');spawn(p,V(.6,1,0),.96,11.4*strength,'airshock');
@@ -444,12 +552,17 @@ const game=(()=>{
       v:mul(frameAxes(a.yaw,a.pitch,0).f,a.speed*.76)});
     if(byPlayer && a.team==='enemy' && !a.ground){
       r.kills++;r.score+=120;
+      r.chain=r.time-r.lastKill<=14?(r.chain||0)+1:1;
+      r.bestChain=Math.max(r.bestChain||0,r.chain);
+      if(a.params.threat===3) r.eliteKills=(r.eliteKills||0)+1;
+      if(a.params.threat===4) r.bossKills=(r.bossKills||0)+1;
       notify(['SPLASH · '+a.title,'击毁 · '+a.id],2,'team');
       r.impact={p:[...a.p],time:1.55,label:['SPLASH','击毁']};
       playCue('kill');unlock('first');
       if(r.kills+stats.kills>=10) unlock('ace');
       if(r.time-r.lastKill<14) unlock('chain');
       r.lastKill=r.time;
+      survival.kill(r,a);
     }
     if(a.team==='friend') notify(['WINGMAN LOST','友机被击毁'],2.7,'danger');
     if(a===ship){
@@ -460,7 +573,7 @@ const game=(()=>{
   }
   function crash(floor){
     if(!api.playing || !ship.alive) return;
-    ship.p[1]=floor+.3;hurt(ship,ship.hp,false);
+    ship.p[1]=floor+(api.run.bumpShield?5:.3);hurt(ship,ship.hp,false,ship.p,'terrain');
   }
   function damageTrail(a,dt){
     a.hitFlash=Math.max(0,a.hitFlash-dt);
@@ -486,37 +599,35 @@ const game=(()=>{
       }
     }
   }
-  function training(dt){
-    const r=api.run;
-    if(r.training===0 && (Math.abs(input.x)+Math.abs(input.y)>.08||input.axisX||input.axisY)) r.trainProgress+=dt;
-    const checks=[r.trainProgress>.24,cameraMode!==r.seenCamera,ship.boost,r.lockConfirmed,r.usedGun&&r.usedMissile,r.kills>0];
-    if(r.training>=3 && r.training<6 && enemies().length===0 && (r.training<5||r.kills===0)){
-      const p=add(ship.p,mul(frameAxes(ship.yaw,0,0).f,105));
-      createActor('enemy',safePoint(p[0],p[1],p[2]),{title:'TRAINING DRONE',drone:true,hp:78,yaw:ship.yaw});
-    }
-    if(!checks[r.training]) return;
-    r.training++;playCue('select');
-    if(r.training===4){r.usedGun=false;r.usedMissile=false;}
-    if(r.training>=TRAINING.length) finish(true,['Training complete','训练完成']);
-  }
   function resources(dt){
     const r=api.run;
-    if(r.hasFuel) ship.fuel=clamp(ship.fuel-dt*(.085+ship.throttle*.20+(ship.boost?.37:0)),0,100);
+    if(r.hasFuel) ship.fuel=clamp(ship.fuel-dt*(.085+ship.throttle*.20+(ship.boost?.37:0))/r.build.fuel,0,100);
+    if(r.build.regen>0&&r.time-(r.lastDamage??0)>7) ship.hp=Math.min(ship.maxHp,ship.hp+r.build.regen*dt);
     const site=api.sites.find(x=>x.index<2 && Math.hypot(x.p[0]-ship.p[0],x.p[2]-ship.p[2])<55 && ship.p[1]-surface(ship.p[0],ship.p[2])<31);
     r.runwaySeconds=site&&!ship.boost?r.runwaySeconds+dt:0;
     r.refuelling=r.runwaySeconds>.24;
-    if(r.refuelling){
+    if(r.refuelling&&r.config.mode!=='campaign'&&!r.expedition){
       ship.fuel=Math.min(100,ship.fuel+dt*31);ship.hp=Math.min(ship.maxHp,ship.hp+dt*13);
-      r.ammo=Math.min(WEAPONS.cannon.ammo,r.ammo+dt*48);r.reserve=Math.min(WEAPONS.missile.reserve,r.reserve+dt*3.3);
+      r.ammo=Math.min(r.build.ammo,r.ammo+dt*48);r.reserve=Math.min(r.build.missiles,r.reserve+dt*3.3);
     }
     if(ship.clearance<12 && getGround(ship.p[0],ship.p[2])<0 && ship.speed>26){
       r.lowSeconds+=dt;if(r.lowSeconds>=7) unlock('low');
     }else r.lowSeconds=Math.max(0,r.lowSeconds-dt*.4);
   }
-  const pressed=action=>input.keys.has(options.keys[action]);
+  const pressed=action=>api.run?.config.formal?Boolean(api.run.commandFrame&replay.bit(action)):input.keys.has(options.keys[action]);
+  function applyFormalFrame(recorded){
+    const run=api.run,frame=recorded??replay.capture(run);
+    run.commandFrame=frame;
+    for(const action of replay.tapped) if(frame&replay.queued(action)) applyCommand(action);
+  }
   function beforeStep(dt){
     if(!api.playing) return;
     const r=api.run;
+    if(r.config.demo&&r.practice) tutorial.animate(r,action=>{
+      clearInput();
+      if(action) startInput(action,options.keys[action]);
+    },dt);
+    if(r.config.demo&&api.looking) lookX=Math.sin(r.time*2.3)*.89;
     ship.gunAt=Math.max(0,ship.gunAt-dt);ship.bumpAt=Math.max(0,(ship.bumpAt||0)-dt);
     input.axisX=Number(pressed('right'))-Number(pressed('left'));
     input.axisY=Number(pressed('up'))-Number(pressed('down'));
@@ -526,6 +637,13 @@ const game=(()=>{
   function afterStep(dt){
     if(!api.playing) return;
     const r=api.run;
+    if(ship.rollRemaining>0) r.rolling=true;
+    else if(r.rolling){
+      r.rolling=false;
+      if(r.time-r.previousRoll<4) r.doubleRoll=true;
+      r.previousRoll=r.time;
+    }
+    if(ship.boost&&ship.speed>=51) r.fullBoost=true;
     r.time+=dt;r.distance+=distance(ship.p,r.oldPosition)*FEET_PER_UNIT*.3048/1000;
     if(ship.alive) r.aliveTime+=dt;
     if(r.note) r.note.time-=dt;
@@ -535,12 +653,12 @@ const game=(()=>{
       if(r.time>=r.finishAt) finish(false,['Aircraft lost','飞机被击毁']);
       return;
     }
-    resources(dt);updateLock(dt);
-    if(api.pointerGun||pressed('cannon')) playerGun();
+    resources(dt);updateLock(dt);updateGunLock(dt);
+    if(!r.config.formal&&api.pointerGun||pressed('cannon')) playerGun();
     for(const a of active) if(a.alive){
       updateActor(a,dt);
       if(ship.bumpAt===0 && distance(a.p,ship.p)<4.6){
-        ship.bumpAt=.9;hurt(ship,15,false);hurt(a,19,false);
+        ship.bumpAt=.9;hurt(ship,15,false,ship.p,'collision');hurt(a,19,false);
         notify(['MID-AIR CONTACT','空中擦碰'],1.35,'danger');
       }
     }
@@ -548,28 +666,37 @@ const game=(()=>{
     if(ship.low && ship.clearance<10 && r.time-mutedTick>2.5){mutedTick=r.time;playCue('warning');}
     for(let i=active.length-1;i>=0;i--) if(!active[i].alive) active.splice(i,1);
     if(!ship.alive) return;
-    if(r.currentMission && globalThis.patrolMissions){patrolMissions.step(dt);return;}
-    if(r.config.mode==='training') training(dt);
+    if(r.currentMission && globalThis.patrolMissions) patrolMissions.step(dt);
+    if(r.campaign&&api.playing){campaign.tick(r,dt);return;}
+    if(r.currentMission) return;
+    if(r.config.mode==='training'){
+      if(r.expedition) survival.tick(r,dt);
+      tutorial.tick(r,dt);
+    }
     if(r.config.mode==='dogfight' && enemies().length===0) finish(true,['Airspace secured','空域已肃清']);
     if(r.config.mode==='survival'){
       r.score+=dt*2.1;
       if(r.time>90||r.wave>=5) unlock('survivor');
-      if(enemies().length===0 && !r.nextWave){
-        r.nextWave=r.time+5;ship.hp=Math.min(100,ship.hp+12);
-        r.ammo=Math.min(WEAPONS.cannon.ammo,r.ammo+55);r.reserve=Math.min(WEAPONS.missile.reserve,r.reserve+4);
-        ship.fuel=Math.min(100,ship.fuel+8);notify(['WAVE CLEAR · RESUPPLIED','清除一波 · 已补给'],3,'team');
-      }
-      if(r.nextWave && r.time>=r.nextWave) nextWave();
+      survival.tick(r,dt);
     }
   }
   function flightTuning(){
-    const adv=api.playing&&options.flight==='advanced',life=ship.hp/100;
+    const config=api.run?.config;
+    const adv=api.playing&&!config?.formal&&options.flight==='advanced',life=ship.hp/ship.maxHp;
     const empty=api.run?.hasFuel&&ship.fuel<=0;
     tuning.power=empty?.35:life<.25?.64:life<.5?.81:life<.8?.93:1;
     tuning.accel=adv?.70:life<.5?.64:1;
     tuning.turn=(adv?clamp(ship.speed/39,.43,1.24):1)*(life<.25?.58:life<.5?.75:1);
     tuning.cruise=api.playing?24+ship.throttle*28-ship.gear*5:38;
-    tuning.advanced=adv;tuning.protect=!adv||options.protect;tuning.response=adv?1.6:2.8;tuning.roll=adv?2.05:3.7;
+    if(api.playing){
+      const r=api.run, powered=r.skillUntil>r.time;
+      tuning.cruise*=r.build.speed;tuning.accel*=r.build.accel;
+      tuning.turn*=r.build.turn*(powered&&r.build.skill==='agility'?1.26:1);
+      tuning.power*=powered&&r.build.skill==='boost'?1.18:1;
+      if(r.expedition?.surgeUntil>r.time) tuning.power*=1.1;
+    }
+    tuning.advanced=adv;tuning.protect=config?.mode==='free'?config.protection??(!adv||options.protect):!adv||options.protect;
+    tuning.response=adv?1.6:2.8;tuning.roll=adv?2.05:3.7;
     tuning.stall=adv&&ship.speed<29?-(29-ship.speed)*.027:0;tuning.gain=adv?.059:.037;
     return tuning;
   }
@@ -587,6 +714,7 @@ const game=(()=>{
     if(!touch&&document.pointerLockElement===skybox){
       lookX=clamp(lookX+e.movementX*2.12/rect.width*options.sensitivity,-1,1);
       lookY=clamp(lookY+e.movementY*2.16/rect.height*pitchSensitivity,-1,1);
+      if(api.run?.practice&&Math.hypot(lookX,lookY)>.14) api.run.practice.looked=true;
       return;
     }
     const u=clamp((e.clientX-rect.left)/rect.width,0,1),v=clamp((e.clientY-rect.top)/rect.height,0,1);
@@ -596,6 +724,7 @@ const game=(()=>{
     if(!touch){
       lookX=clamp(dx*options.sensitivity,-1,1);
       lookY=clamp(dy*pitchSensitivity,-1,1);
+      if(api.run?.practice&&Math.hypot(lookX,lookY)>.14) api.run.practice.looked=true;
       return;
     }
     input.u=u;input.v=v;
@@ -603,10 +732,7 @@ const game=(()=>{
     input.x=curve(dx*options.sensitivity);input.y=curve(dy*pitchSensitivity);
   }
   const actionFor=code=>Object.keys(options.keys).find(action=>options.keys[action]===code);
-  function startInput(action,code,gesture){
-    if(action==='pause'){togglePause(gesture);return;}
-    if(input.keys.has(code)) return;
-    input.keys.add(code);
+  function applyCommand(action){
     switch(action){
       case 'camera':selectCamera((cameraMode+1)%3);break;
       case 'launch':launch();break;
@@ -614,10 +740,30 @@ const game=(()=>{
       case 'target':nextTarget();break;
       case 'roll':requestRoll();break;
       case 'map':togglePause();ui.open('map');break;
-      case 'radar':options.radar=!options.radar;store.set('options',options);break;
+      case 'radar':
+        if(api.run.config.formal) api.run.radar=!api.run.radar;
+        else {options.radar=!options.radar;store.set('options',options);}
+        break;
       case 'look':api.looking=true;break;
       case 'gear':ship.gearDown=!ship.gearDown;break;
+      case 'skill':loadout.skill(api.run);break;
+      case 'repair':loadout.repair(api.run);break;
+      case 'upgrade1':case 'upgrade2':case 'upgrade3':case 'discard':case 'craft':survival.action(api.run,action);break;
+      case 'photo':if(api.run.config.mode==='free'||tutorial.steps[api.run.training]?.id==='photo'&&api.run.practice){api.run.photo=!api.run.photo;ui.refresh();}break;
     }
+    tutorial.action(api.run,action);
+  }
+  function command(action){
+    if(!api.playing) return;
+    if(api.run.config.formal&&(replay.tapped.includes(action)||action==='cannon')){
+      api.run.pendingCommands=(api.run.pendingCommands||0)|replay.queued(action);
+    }else applyCommand(action);
+  }
+  function startInput(action,code,gesture){
+    if(action==='pause'){togglePause(gesture);return;}
+    if(input.keys.has(code)) return;
+    input.keys.add(code);
+    command(action);
   }
   function releaseInput(code){
     input.keys.delete(code);
@@ -817,12 +963,12 @@ const game=(()=>{
       ...api.sites.filter(s=>s.index<2).map(s=>({p:s.p,kind:'airfield',color:'#edc07c'})),
       ...active.filter(a=>a.alive).map(a=>({p:a.p,kind:a.team,actor:a,color:a.team==='enemy'?'#fa8c72':'#8ed7df'})),
       ...(api.run?.currentMission?.objects||[]).filter(a=>a.alive).map(a=>({p:a.p,kind:'objective',actor:a,color:'#efc287'})),
-      ...api.goals.filter(a=>a.active).map(a=>({p:a.p,kind:'objective',color:'#ffe494'}))
+      ...api.goals.filter(a=>a.active).map(a=>({p:a.p,kind:'objective',color:a.short==='EXIT'?'#aee9aa':a.item?'#bcb0ff':'#ffe494'}))
     ];
   }
   function renderRadar(canvas,big=false){
     const c=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
-    const x=w*.5,y=h*.5,r=Math.min(w,h)*.43,range=big?940:330;
+    const x=w*.5,y=h*.5,r=Math.min(w,h)*.43,range=big?940:330*(api.run?.build.radar??1);
     c.setTransform(1,0,0,1,0,0);c.fillStyle='#191720';c.fillRect(0,0,w,h);
     c.save();c.translate(x,y);
     if(big){
@@ -866,9 +1012,10 @@ const game=(()=>{
     }
     for(const a of active){
       if(!a.alive||distance(ship.p,a.p)>348) continue;
-      const focused=r.target===a,color=a.team==='friend'?'#9ae1df':focused&&r.lockConfirmed?'#d3f39e':'#ffc299';
-      const q=blip(a.p,color,a.team==='friend'?'box':'diamond',focused?11:4.5);
-      if(q&&focused) label(Math.round(distance(ship.p,a.p)*2.44)+'m',q[0],q[1]+16.4,6.4,color);
+      const focused=r.target===a, gun=r.gunTarget===a;
+      const color=a.team==='friend'?'#9ae1df':(focused&&r.lockConfirmed||gun&&r.gunReady)?'#d3f39e':'#ffc299';
+      const q=blip(a.p,color,a.team==='friend'||gun?'box':'diamond',focused||gun?10:4.5);
+      if(q&&(focused||gun)) label(Math.round(distance(ship.p,a.p)*2.44)+'m',q[0],q[1]+16.4,6.4,color);
     }
     if(r.target?.ground && r.target.alive) blip(r.target.p,r.lockConfirmed?'#d3f39e':'#ffc299','box',9);
     const contact=r.target?.alive?r.target:active.find(a=>a.alive&&a.team==='enemy'&&distance(ship.p,a.p)<170);
@@ -880,8 +1027,9 @@ const game=(()=>{
       }
     }
     for(const goal of api.goals) if(goal.active){
-      const q=blip(goal.p,'#ffe6a0','box',7);
-      if(q) label(goal.short||'GATE',q[0],q[1]+12,5.6,'#ffefb8');
+      const color=goal.short==='EXIT'?'#aee9aa':goal.item?'#bcb0ff':'#ffe6a0';
+      const q=blip(goal.p,color,'box',7);
+      if(q) label(goal.short||'GATE',q[0],q[1]+12,5.6,color);
     }
     if(r.impact?.time>0){
       const q=screen(r.impact.p);
@@ -894,11 +1042,21 @@ const game=(()=>{
       const q=screen(add(ship.p,mul(frameAxes(ship.yaw,ship.pitch,0).f,700)));
       if(q){const [x,y]=q;line(x-5,y,x-2,y,'#e7d8ac',.62);line(x+2,y,x+5,y,'#e7d8ac',.62);line(x,y-4,x,y-2,'#e7d8ac',.62);line(x,y+2,x,y+4,'#e7d8ac',.62);}
     }
+    if(cameraMode!==0&&!api.looking&&ship.alive&&api.playing&&(r.gunTarget||r.target||r.practice?.target)){
+      const axes=frameAxes(ship.yaw,ship.pitch,0), origin=add(ship.p,mul(axes.f,GUN_ASSIST.range));
+      const span=GUN_ASSIST.range*assistSlope,color=r.gunReady?'#c7e893aa':'#edd3a266';
+      for(const x of [-1,1]) for(const y of [-1,1]){
+        const point=(a,b)=>screen(add(origin,add(mul(axes.r,a*span),mul(axes.u,b*span))));
+        const q=point(x,y),h=point(x*.82,y),v=point(x,y*.82);
+        if(q&&h&&v){line(q[0],q[1],h[0],h[1],color,.7);line(q[0],q[1],v[0],v[1],color,.7);}
+      }
+    }
     globalThis.patrolWorld?.fx();
   }
   resetPlayer();
   return Object.assign(api,{random,clearInput,openSetup,startRound,menu,restart,togglePause,finish,saveRun,worldReady,
     createActor,spawnGroup,enemies,nextTarget,launch,updateMissiles,hurt,crash,notify,playCue,burst,
     flightTuning,movePointer,bindControls,cameraEffects,adjustQuality,refreshAudio,graphicsLost,drawGeometry,
-    drawHud,renderRadar,screen,tapGun:playerGun,present:dt=>ui.update(dt),beforeStep,afterStep,safePoint,pressed,screenCount:()=>visibility});
+    drawHud,renderRadar,screen,tapGun:()=>command('cannon'),present:dt=>ui.update(dt),beforeStep,afterStep,safePoint,pressed,command,applyFormalFrame,
+    perform:action=>startInput(action,options.keys[action]),release:action=>releaseInput(options.keys[action]),screenCount:()=>visibility});
 })();

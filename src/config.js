@@ -1,9 +1,9 @@
 'use strict';
 const MOUSE_CODES=Object.freeze(['Mouse0','Mouse1','Mouse2','Mouse3','Mouse4']);
 const KEY_LAYOUT=2;
-const DEFAULT_KEYS=Object.freeze({camera:'Space',launch:'Mouse2',cannon:'Mouse0',target:'Tab',roll:'KeyR',boost:'ControlLeft',powerUp:'Digit1',powerDown:'Digit2',radar:'KeyG',map:'KeyM',look:'AltLeft',gear:'KeyL',left:'KeyA',right:'KeyD',up:'KeyW',down:'KeyS',pause:'Escape'});
+const DEFAULT_KEYS=Object.freeze({camera:'Space',launch:'Mouse2',cannon:'Mouse0',target:'Tab',roll:'KeyR',boost:'ControlLeft',powerUp:'Digit1',powerDown:'Digit2',radar:'KeyG',map:'KeyM',look:'AltLeft',gear:'KeyL',left:'KeyA',right:'KeyD',up:'KeyW',down:'KeyS',pause:'Escape',photo:'KeyP',skill:'KeyX',repair:'KeyH',upgrade1:'KeyZ',upgrade2:'KeyC',upgrade3:'KeyV',craft:'KeyB',discard:'KeyJ'});
 const LEGACY_KEYS=Object.freeze({launch:'KeyF',cannon:'KeyG',boost:'ShiftLeft',powerUp:'KeyW',powerDown:'KeyS',radar:'KeyV',left:'ArrowLeft',right:'ArrowRight',up:'ArrowUp',down:'ArrowDown'});
-const DEFAULT_OPTIONS=Object.freeze({difficulty:'normal',language:'en',flight:'arcade',protect:true,sensitivity:1,inverted:false,quality:'auto',master:.65,engine:.7,combat:.7,muted:true,debug:false,radar:true,day:'sunset',weather:'clear',fuel:false,keys:DEFAULT_KEYS});
+const DEFAULT_OPTIONS=Object.freeze({difficulty:'normal',language:'zh',flight:'arcade',protect:true,sensitivity:1,inverted:false,quality:'auto',master:.65,engine:.7,combat:.7,muted:true,debug:false,radar:true,day:'sunset',weather:'clear',fuel:false,keys:DEFAULT_KEYS});
 const DEFAULT_STATS=Object.freeze({sorties:0,seconds:0,distance:0,kills:0,shots:0,hits:0,missions:0,score:0,survival:0,rating:0,achievements:[],wins:0});
 const DIFFICULTY=Object.freeze({
   easy:{turn:.63,react:.80,shot:1.10,damage:.58,hp:.85,assist:1.22},
@@ -15,33 +15,49 @@ const WEAPONS=Object.freeze({
   cannon:{ammo:260,interval:.082,life:1.28,speed:220,damage:9.5,contact:.46},
   missile:{reserve:16,interval:.24,reload:3.6,life:7.8,speed:157,damage:58,contact:2}
 });
-const MODES=Object.freeze(['free','training','dogfight','survival']);
+const GUN_ASSIST=Object.freeze({angle:15,range:148,acquire:.16});
+const MODES=Object.freeze(['free','training','campaign','survival','dogfight']);
 const QUALITY=Object.freeze({low:196,medium:400,high:640,fullhd:1080,auto:448});
 const store=(()=>{
-  let memory={};
+  let memory={},session=null,flush=null;
   const name='patrol.golden-hour.v2';
   try{memory=JSON.parse(localStorage.getItem(name)||'{}')||{};}catch{}
   return {
-    get:key=>memory[key],
+    get:key=>(session||memory)[key],
     set(key,value){
+      if(session){session[key]=value;flush?.(key,session);return;}
       memory[key]=value;
       try{localStorage.setItem(name,JSON.stringify(memory));}catch{}
-    }
+    },
+    open(data,write){session={options:data.options,tutorial3:data.tutorial};flush=write;},
+    close(){session=null;flush=null;}
   };
 })();
-const savedOptions=store.get('options')||{};
 function changeBinding(keys,action,code){
   const owner=Object.keys(keys).find(key=>keys[key]===code);
   if(owner) keys[owner]=keys[action];
   keys[action]=code;
 }
-const keys={...DEFAULT_KEYS};
-for(const action of Object.keys(keys)){
-  const saved=savedOptions.keys?.[action];
-  const oldDefault=LEGACY_KEYS[action]??DEFAULT_KEYS[action];
-  if(typeof saved==='string' && saved && (savedOptions.keyLayout===KEY_LAYOUT || saved!==oldDefault)) changeBinding(keys,action,saved);
+function readOptions(){
+  const savedOptions=store.get('options')||{}, keys={...DEFAULT_KEYS}, result={...DEFAULT_OPTIONS};
+  for(const action of Object.keys(keys)){
+    const saved=savedOptions.keys?.[action];
+    const oldDefault=LEGACY_KEYS[action]??DEFAULT_KEYS[action];
+    if(typeof saved==='string' && /^[A-Za-z][A-Za-z0-9]{0,39}$/.test(saved) &&
+       (savedOptions.keyLayout===KEY_LAYOUT || saved!==oldDefault)) changeBinding(keys,action,saved);
+  }
+  const choices={language:['zh','en'],difficulty:Object.keys(DIFFICULTY),flight:['arcade','advanced'],quality:Object.keys(QUALITY),
+    day:['sunset','cycle','dawn','noon','night'],weather:['clear','cycle','fog','rain','storm']};
+  for(const [key,defaultValue] of Object.entries(DEFAULT_OPTIONS)){
+    const saved=savedOptions[key];
+    if(choices[key]?.includes(saved)||typeof saved==='boolean'&&typeof defaultValue==='boolean') result[key]=saved;
+    if(typeof saved==='number'&&Number.isFinite(saved)&&typeof defaultValue==='number'){
+      result[key]=key==='sensitivity'?Math.max(.4,Math.min(1.8,saved)):Math.max(0,Math.min(1,saved));
+    }
+  }
+  return {...result,keyLayout:KEY_LAYOUT,keys};
 }
-const options={...DEFAULT_OPTIONS,...savedOptions,keyLayout:KEY_LAYOUT,keys};
+const options=readOptions();
 const stats={...DEFAULT_STATS,...store.get('stats')};
 if(!Array.isArray(stats.achievements)) stats.achievements=[];
 const textFor=(en,zh)=>options.language==='zh'?zh:en;
@@ -65,11 +81,3 @@ const ACHIEVEMENTS=Object.freeze({
   flight:['First Flight','首次起飞'],first:['First Confirmed Kill','首次击毁'],ace:['Ace Pilot','王牌飞行员'],
   clean:['Unscathed','无伤通关'],chain:['Double Strike','连续击毁'],survivor:['Survival Expert','生存专家'],low:['Lake Skimmer','低空飞行挑战']
 });
-const TRAINING=Object.freeze([
-  ['Steer with the flight keys, or drag on a touch screen.','按飞行键控制飞机，触屏可拖动转向。'],
-  ['Change camera view.','切换一次相机视角。'],
-  ['Hold boost until the afterburner lights.','长按加力直到后燃器点亮。'],
-  ['Select the drone and keep it ahead until locked.','选择无人靶机并保持机头朝向目标，直到锁定。'],
-  ['Fire the cannon and launch a missile.','发射一次机炮和一枚导弹。'],
-  ['Destroy the training drone.','击毁训练靶机。']
-]);

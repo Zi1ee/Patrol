@@ -7,6 +7,7 @@ const assert=require('node:assert/strict');
 
 const root=resolve(__dirname,'..');
 const result=join(root,'test-results');
+const filename=process.env.PATROL_SOAK_BUILD||'Patrol.html';
 const duration=Number(process.env.PATROL_SOAK_SECONDS||1800);
 const chrome=process.env.PATROL_CHROME||['C:/Program Files/Google/Chrome/Application/chrome.exe',
   'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe','/usr/bin/google-chrome','/usr/bin/chromium'].find(existsSync);
@@ -24,7 +25,7 @@ async function main(){
   page.on('pageerror',e=>errors.push(e.message));
   page.on('crash',()=>errors.push('Browser page crashed'));
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
-  await page.goto(pathToFileURL(join(root,'dist/Patrol.html')).href);
+  await page.goto(pathToFileURL(join(root,'dist',filename)).href);
   await page.waitForFunction('ready',null,{timeout:20000});
   const cdp=await context.newCDPSession(page);
   await cdp.send('Performance.enable');

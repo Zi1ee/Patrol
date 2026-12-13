@@ -1,3 +1,15 @@
+# Patrol 3.0 · Air Combat & Survival 预览版
+
+![飞行大厅](docs/screenshots/3.0/lobby.png)
+
+Windows x64 已构建版请解压整个目录，双击 **Patrol 3.exe**。首次进入注册本机飞行员，从「飞行学院」练习，再用「开始飞行 → 闯关模式」解锁关卡。声音默认关闭，可在右上角开启。正式进度保存在对应服务的数据库内。不同电脑安装的本机版本不共享账号。
+
+从源码启动请先准备 JDK、Maven、Node.js 和 Edge 或 Chrome，再双击 `Start-Patrol-3.cmd`。改动源码后双击 `Build-Patrol-3.cmd`。仅练习可执行 `npm run build` 后打开 `dist/Patrol-3.html`。
+
+[玩法与教程](docs/玩法与教程-3.md) · [实机录像](docs/screenshots/3.0/academy.webm) · [进度与待办](docs/Patrol-3.0.md) · [关卡、战机、经济与图鉴](docs/数值与图鉴-3.md) · [部署、数据库与 API](docs/部署与接口-3.md) · [实测记录](docs/测试报告-3.md)
+
+## 以下为 2.0 兼容版资料
+
 # Patrol 2.0 · Golden Hour
 
 在黄昏的秋季湖区自由飞行，或完成训练、参加空战、挑战逐波来袭的敌机。飞行模式保留原版的街机操控，并提供进阶物理选项。
@@ -52,9 +64,9 @@ Windows 桌面版可从 `dist/desktop/win-unpacked/Patrol.exe` 启动。`dist/de
 npm run build
 ```
 
-脚本内联本地 CSS、JavaScript、字体及字体许可，生成 `dist/Patrol.html`。定义新任务时可复用 `src/missions.js` 中的关卡数据、目标判定与奖励规则。
+脚本内联本地 CSS、JavaScript、字体及字体许可，当前分支生成 `dist/Patrol-3.html`，旧文件 `dist/Patrol.html` 保持不变。定义新任务时可复用 `src/missions.js` 中的关卡数据、目标判定与奖励规则。
 
-在 Windows 上运行以下命令可重新打包桌面版并创建桌面快捷方式。
+在 Windows 上运行以下命令可重新打包 2.0 桌面版并创建旧版快捷方式。
 
 ```powershell
 npm ci --prefix desktop

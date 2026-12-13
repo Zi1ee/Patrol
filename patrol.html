@@ -142,7 +142,9 @@ kbd{font:500 10px var(--mono);letter-spacing:.03em;color:var(--cream);padding:3p
 <script id="terrain-worker" type="text/plain">
 const SIZE = 640, PERIOD = 1024, TAU = 2 * Math.PI;
 const smooth = (a,b,x) => { const q = Math.max(0,Math.min(1,(x-a)/(b-a))); return q*q*(3-2*q); };
+let terrainSeed=0,region='lake';
 function hash(x,z) {
+  x+=terrainSeed&65535;z+=terrainSeed>>>16;
   let n = Math.imul(x+387,374761393) + Math.imul(z+119,668265263);
   n = Math.imul(n^(n>>>13),1274126177);
   return ((n^(n>>>16))>>>0)/4294967295;
@@ -157,7 +159,7 @@ function noise(x,z,scale) {
 }
 function basin(x,z) {
   const center = .51 + .062*Math.sin(TAU*(z+.07)) + .028*Math.sin(TAU*(z*2+.14));
-  const width = .156 + .048*Math.sin(TAU*(z+.10)) + .025*Math.sin(TAU*(z*3-.34));
+  const width = (region==='fjord'?.084:region==='isles'?.224:.156) + .048*Math.sin(TAU*(z+.10)) + .025*Math.sin(TAU*(z*3-.34));
   const distance = Math.abs(x-center);
   const dist = Math.min(distance,1-distance);
   const coast = dist-width + .043*(noise(x,z,12)-.5) + .022*(noise(x,z,38)-.5);
@@ -173,9 +175,12 @@ function basin(x,z) {
   const island = Math.hypot(wrap(x,.548)*1.25,wrap(z,.512));
   const spit = Math.hypot(wrap(x,.391)*.7,wrap(z,.705)*1.8);
   y += 27*(1-smooth(.005,.062,island)) + 20*(1-smooth(.006,.043,spit));
+  if(region==='fjord') y+=foot*22*ridge;
+  if(region==='isles') y+=smooth(.1,.18,dist)*58*smooth(.48,.78,noise(x,z,15));
   return y;
 }
-onmessage = () => {
+onmessage = ({data:settings}) => {
+  region=settings.region||'lake';terrainSeed=settings.seed>>>0;
   const surface = new Float32Array(SIZE*SIZE);
   const bare = new Float32Array(SIZE*SIZE);
   const cover = new Uint8Array(SIZE*SIZE);
@@ -583,7 +588,8 @@ function beginFlight(){
 }
 function requestRoll(){
   if(Math.abs(ship.roll)>.001 || ship.rollRemaining) return;
-  ship.rollDir=(game.pressed('left')||input.x<-.075)?-1:1;
+  const x=game.run?.config.formal?replay.stick(game.run.commandFrame)[0]:input.x;
+  ship.rollDir=(game.pressed('left')||x<-.075)?-1:1;
   ship.rollRemaining=TAU;
 }
 function syncRack(){
@@ -599,7 +605,7 @@ function bind(){
   $('#launch').addEventListener('click',start);
   $('#sound').addEventListener('click',toggleSound);
   all('button[data-camera]').forEach(button=>button.addEventListener('click',()=>{
-    if(game.playing) selectCamera(Number(button.dataset.camera));
+    if(game.playing){if(game.run?.config.formal) game.command('camera');else selectCamera(Number(button.dataset.camera));}
     else if(!started && ready) game.openSetup(Number(button.dataset.camera));
   }));
   skybox.addEventListener('pointerdown',(e)=>{
@@ -633,7 +639,7 @@ function bind(){
       button.addEventListener('pointerup',end);
       button.addEventListener('pointercancel',end);
     }else{
-      const invoke=action==='roll'?requestRoll:action==='target'?()=>game.nextTarget():fire;
+      const invoke=()=>game.command(action==='fire'?'launch':action);
       let lastTouch=-Infinity;
       button.addEventListener('pointerup',e=>{
         if(e.pointerType!=='touch'||!game.playing) return;
@@ -657,13 +663,14 @@ function stepFlight(dt){
   const previousAltitude=ship.p[1];
   const tuning=game.flightTuning();
   ship.boost=started && tuning.power>.38 && (input.touchBoost || game.pressed('boost'));
-  let steer=input.x, vertical=-input.y;
+  const stick=game.run?.config.formal?replay.stick(game.run.commandFrame):[input.x,input.y];
+  let steer=stick[0], vertical=-stick[1];
   const {axisX:keyX,axisY:keyY}=input;
   if(keyX||keyY){steer=keyX;vertical=keyY;}
   if(!started){
     steer=.235*Math.sin(clock*.61)+.10*Math.sin(clock*.23);
     vertical=.06*Math.sin(clock*.38);
-  }else if(cameraMode===0 && input.touchId!==null && !keyX && !keyY){
+  }else if(!game.run?.config.formal&&cameraMode===0 && input.touchId!==null && !keyX && !keyY){
     const dx=(input.u-.5)*(world.width/world.height), dz=input.v-.5;
     const want=Math.atan2(dx,-dz);
     const intensity=clamp(Math.hypot(dx,dz)*13,0,1);
@@ -776,10 +783,11 @@ for(const angle of [0,Math.PI/2,Math.PI,Math.PI*1.5]){
 function tri(a,b,c,color,alpha=1){
   geometryData.push(...a,...color,alpha,...b,...color,alpha,...c,...color,alpha);
 }
-function drawMesh(mesh,p,axes,scale=1,edge=0){
+function drawMesh(mesh,p,axes,scale=1,edge=0,tint){
   for(const {points,color} of mesh){
     const worldPoints=points.map(q=>localToWorld(axes,p,V(q[0]*(scale+edge),q[1]*(scale+edge*2.2),q[2]*(scale+edge*.45))));
-    tri(...worldPoints,edge?palette.outline:color);
+    const rendered=tint&&color[2]>.24&&color[0]<.66?mixV(color,tint,.38):color;
+    tri(...worldPoints,edge?palette.outline:rendered);
   }
 }
 function frustum(p,axes,base,tip,r1,r2,color,opacity=1){
@@ -794,7 +802,8 @@ function jetGeometry(){
   if(ship.hp<=0 || (cameraMode===2 && blendTime>.81)) return;
   const axes=frameAxes(ship.yaw,ship.pitch,ship.bank+ship.roll);
 
-  drawMesh(hull,ship.p,axes);
+  const tint=game.run?game.run.build?.tint:loadout.skins[account.inventory?.hangar.skin];
+  drawMesh(hull,ship.p,axes,1,0,tint?.[0]);
   patrolWorld.movingParts(axes);
   for(const side of [-1,1]){
     const p=localToWorld(axes,ship.p,V(side*1.01,-.12,0));
@@ -804,7 +813,7 @@ function jetGeometry(){
     if(ship.boost){
       const tail=-8.4-flicker*1.75;
       frustum(p,axes,-4.32,tail+2.8,.19,.015,palette.white);
-      frustum(p,axes,-4.27,tail+.88,.29,.020,palette.orange,.86);
+      frustum(p,axes,-4.27,tail+.88,.29,.020,tint?.[1]||palette.orange,.86);
       frustum(p,axes,-4.18,tail,.36,.026,palette.flame,.73);
     }
   }
@@ -913,7 +922,7 @@ function trailGeometry(){
         const edge=(point,life,direction)=>add(point,mul(width,(.16+.58*life)*direction));
         const a=edge(next.p,younger,-1), b=edge(next.p,younger,1);
         const c=edge(previous.p,age,1), d=edge(previous.p,age,-1);
-        const color=[.91,.88,.85], opacity=.59*(1-age)*(1-age);
+        const color=game.run?.build?.tint?.[1]||[.91,.88,.85], opacity=.59*(1-age)*(1-age);
         tri(a,b,c,color,opacity);
         tri(a,c,d,color,opacity);
       }
@@ -1015,7 +1024,35 @@ function program(vertex,fragment,uniforms){
   const locations=Object.fromEntries(uniforms.map(k=>[k,gl.getUniformLocation(p,k)]));
   return {p,...locations};
 }
+let lakeField,activeField;
+function setField(field){
+  if(activeField===field) return;
+  terrainData=field.surface;activeField=field;
+  gl.bindTexture(gl.TEXTURE_2D,terrainTexture);
+  gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,mapSize,mapSize,gl.RGBA,gl.UNSIGNED_BYTE,field.data);
+  game.worldReady();
+}
+function loadField(region,seed){
+  if(region==='lake'){setField(lakeField);return Promise.resolve();}
+  return new Promise((resolve,reject)=>{
+    const source=URL.createObjectURL(new Blob([$('#terrain-worker').textContent],{type:'text/javascript'}));
+    const worker=new Worker(source);
+    const end=()=>{worker.terminate();URL.revokeObjectURL(source);};
+    worker.onerror=()=>{end();reject(Error('Terrain generation failed'));};
+    worker.onmessage=({data})=>{
+      if(Number.isFinite(data.progress)){
+        $('#sortie-load').textContent=textFor('BUILDING TERRAIN ','生成地形 ')+data.progress+'%';
+        return;
+      }
+      end();
+      if(game.phase==='loading') setField(data);
+      resolve();
+    };
+    worker.postMessage({region,seed});
+  });
+}
 function initialize(data){
+  lakeField=activeField=data;
   terrainData=data.surface;
   game.worldReady();
   mapSize=data.size;mapPeriod=data.period;
@@ -1301,6 +1338,7 @@ function cockpit(opacity){
 let cockpitOpacity=0;
 function drawPanel(dt){
   ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,panel.width,panel.height);
+  if(game.run?.photo) return;
   const target=cameraMode===2 ? ease(clamp((blendTime-.56)/.40,0,1)) : 0;
   cockpitOpacity=mix(cockpitOpacity,target,Math.min(1,dt*7));
   const scale=panel.height/330;
@@ -1368,6 +1406,14 @@ function updateReadout(){
     sound.tones.forEach((tone,i)=>tone.frequency.setTargetAtTime(31+ship.speed*.36+i*8,t,.12));
   }
 }
+function flightTick(frame){
+  clock+=STEP;
+  if(game.run?.config.formal) game.applyFormalFrame(frame);
+  game.beforeStep(STEP);
+  stepFlight(STEP);
+  if(game.playing||game.phase==='menu') updateEffects(STEP);
+  game.afterStep(STEP);
+}
 function loop(now){
   if(!ready) return;
   const elapsed=previous ? (now-previous)*.001:STEP;
@@ -1380,13 +1426,7 @@ function loop(now){
   frameDebt+=dt;
   while(frameDebt>=STEP){
     frameDebt-=STEP;
-    if(game.playing || game.phase==='menu'){
-      clock+=STEP;
-      game.beforeStep(STEP);
-      stepFlight(STEP);
-      if(game.playing || game.phase==='menu') updateEffects(STEP);
-      game.afterStep(STEP);
-    }
+    if(!replay.manual&&(game.playing||game.phase==='menu')) flightTick();
   }
   if(game.phase==='end') clock+=dt;
   if(game.phase!=='paused'){
@@ -1447,10 +1487,18 @@ function begin(){
 }
 </script>
 <script src="src/config.js"></script>
+<script src="src/catalog.js"></script>
+<script src="src/loadout.js"></script>
+<script src="src/tutorial.js"></script>
+<script src="src/replay.js"></script>
 <script src="src/game.js"></script>
 <script src="src/missions.js"></script>
+<script src="src/campaign.js"></script>
+<script src="src/survival.js"></script>
 <script src="src/world.js"></script>
 <script src="src/ui.js"></script>
-<script>begin();</script>
+<script src="src/account.js"></script>
+<script src="src/hangar.js"></script>
+<script>begin();account.connect();</script>
 </body>
 </html>

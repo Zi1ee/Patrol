@@ -104,12 +104,13 @@ const patrolWorld=(()=>{
     }
   }
   function weather(){
-    const progress=wrap((game.run?.time??clock)*.0075+.66,1), day=options.day;
+    const run=game.run, scene=run?.campaign?.data.kind;
+    const progress=wrap((run?.time??clock)*.0075+.66,1), day=scene==='night'?'night':run?.config.day||options.day;
     const weights=day==='cycle'?[smooth(.70,.85,progress)*(1-smooth(.96,1,progress))+1-smooth(.07,.18,progress),
       smooth(.19,.36,progress)*(1-smooth(.55,.68,progress)),smooth(.10,.20,progress)*(1-smooth(.22,.34,progress))]
       :[Number(day==='night'),Number(day==='noon'),Number(day==='dawn')];
     env.night=clamp(weights[0],0,1);env.noon=weights[1];env.dawn=weights[2];
-    const kind=options.weather, phase=wrap((game.run?.time??clock)/105,1);
+    const kind=scene==='storm'?'storm':run?.expedition?.weather||run?.config.weather||options.weather, phase=wrap((run?.time??clock)/105,1);
     const dynamic=kind==='cycle';
     env.fog=kind==='fog'?.83:kind==='rain'?.30:kind==='storm'?.53:dynamic?smooth(.24,.39,phase)*(1-smooth(.82,.95,phase))*.78:0;
     env.rain=kind==='rain'?.74:kind==='storm'?1:dynamic?smooth(.46,.68,phase)*(1-smooth(.83,.95,phase)):0;
@@ -142,7 +143,7 @@ const patrolWorld=(()=>{
   }
   function drawGate(g){
     const [x,y,z]=g.p;
-    const r=g.radius*.59,color=[.93,.70,.37],w=.45;
+    const r=g.radius*.59,color=g.short==='EXIT'?[.51,1,.62]:[.93,.70,.37],w=g.short==='EXIT'?1.15:.45;
     for(let i=0;i<12;i++){
       const a=i/12*TAU,b=(i+1)/12*TAU;
       const point=(t,rd)=>V(x+Math.cos(t)*rd,y+Math.sin(t)*rd,z);
