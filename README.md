@@ -1,12 +1,16 @@
-# Patrol 3.0 · Air Combat & Survival（预览版 3）
+# Patrol 3.0 · Air Combat & Survival（预览版 4）
 
 驾驶一架雀鹰，贴着夕阳下的湖面飞进山谷。**Patrol** 是一款像素风街机飞行游戏：你可以自由探索、完成护航任务，也可以在「生存夺宝」里搜集物资。货舱只有六格，装满就走，还是再绕一圈找齐合成零件？
 
-> **[下载 Patrol 3.0 预览版 3 · Windows x64 · 239 MiB](https://github.com/Zi1ee/Patrol/releases/download/v3.0.0-preview.3/Patrol-3.0.0-preview.3-windows-x64.zip)**　[版本说明与 SHA-256](https://github.com/Zi1ee/Patrol/releases/tag/v3.0.0-preview.3)
+> **[下载 Patrol 3.0 预览版 4 · Windows x64 · 239 MiB](https://github.com/Zi1ee/Patrol/releases/download/v3.0.0-preview.4/Patrol-3.0.0-preview.4-windows-x64.zip)**　[版本说明与 SHA-256](https://github.com/Zi1ee/Patrol/releases/tag/v3.0.0-preview.4)
 >
 > 电脑需安装 **Edge 或 Chrome**。完整解压 ZIP，打开 `Patrol-3` 文件夹，双击 **`Patrol 3.exe`**。首次游玩请注册本机账号，进度保存在当前 Windows 用户下，不跨设备同步。
 
-![Patrol 3.0 预览版 3 实机首页：左下角滚动菜单、右上角用户名和飞越湖面的雀鹰](docs/screenshots/3.0/home-preview-3.png)
+**预览版 4 新增更新提醒。** 启动桌面版时会检查同频道新版本，也可从「设置 → 更新」手动检查。发现新版后，首页会提示你前往官方发布页，飞行中不会弹窗。便携版不会自动安装或重启。
+
+**从旧版升级：** 退出游戏，把新 ZIP 解压到另一个文件夹，再在同一 Windows 用户下登录原账号。无需搬动存档。
+
+![Patrol 3.0 实机首页：左下角滚动菜单、右上角用户名和飞越湖面的雀鹰](docs/screenshots/3.0/home-preview-3.png)
 
 ## 从首页出发
 
@@ -35,7 +39,7 @@
 
 回到 **机库 → 合成图鉴**，可以查看 10 套配方、每种材料的缺口，点击材料还能查看获取途径。
 
-[新手教程与操作说明](https://github.com/Zi1ee/Patrol/blob/77005d75e3df8ef07517a1eb21c88587096d1ab8/docs/玩法与教程-3.md) · [预览版 3 源码](https://github.com/Zi1ee/Patrol/tree/77005d75e3df8ef07517a1eb21c88587096d1ab8)
+[新手教程与操作说明](https://github.com/Zi1ee/Patrol/blob/41bc841e9a4db99bfab3fef97e8e62a2a1012e35/docs/玩法与教程-3.md) · [预览版 4 源码](https://github.com/Zi1ee/Patrol/tree/41bc841e9a4db99bfab3fef97e8e62a2a1012e35)
 
 ---
 
