@@ -1,6 +1,27 @@
-> **[下载 Patrol 3.0 预览版（Windows x64 · 236 MiB）](https://github.com/Zi1ee/Patrol/releases/download/v3.0.0-preview.2/Patrol-3.0.0-preview.2-windows-x64.zip)** · [版本说明](https://github.com/Zi1ee/Patrol/releases/tag/v3.0.0-preview.2)
+# Patrol 3.0 · Air Combat & Survival（预览版）
+
+Patrol 是一款像素风街机飞行游戏。你可以在夕阳下贴着湖面穿过山谷，也可以接下护航任务，或在「生存夺宝」中满载返航。货舱只有六格：现在撤离，还是再绕一圈找齐合成零件？
+
+> **[下载 Patrol 3.0 预览版（Windows x64 · 236 MiB）](https://github.com/Zi1ee/Patrol/releases/download/v3.0.0-preview.2/Patrol-3.0.0-preview.2-windows-x64.zip)** · [版本说明与校验值](https://github.com/Zi1ee/Patrol/releases/tag/v3.0.0-preview.2)
 >
-> 完整解压 ZIP，打开 `Patrol-3` 文件夹，双击 `Patrol 3.exe`。电脑需安装 Edge 或 Chrome。
+> 电脑需安装 **Edge 或 Chrome**。完整解压 ZIP，打开 `Patrol-3` 文件夹，双击 `Patrol 3.exe`。首次进入请注册本机账号，进度保存在这台电脑上，不会跨设备同步。
+
+![Patrol 3.0 游戏大厅：黄昏湖区上空的战机](https://raw.githubusercontent.com/Zi1ee/Patrol/69af2fd6ebceaeb1b6f684fa8a19332db1e2834b/docs/screenshots/3.0/lobby.png)
+
+## 从第一次起飞到带着战利品返航
+
+- **飞行学院**：25 节课可以先看演示，再单独练习。完成课程后自动保存进度，下次登录可接着学，也能从头重练。
+- **自由飞行与空中对战**：换个时段或天气探索湖区，熟悉操控后再挑战拦截、护航等任务。
+- **闯关模式**：从平稳飞行开始，逐步挑战夜航与风暴中的任务。共 6 章 30 关，每关最高三星。
+- **生存夺宝**：收集物资、选择临时强化，在撤离窗口关闭前带回货物。地图在左上，机体信息在左下，任务在右上，可在「设置 → 生存界面」分别调整大小。
+- **机库与合成**：预览 8 架战机及其涂装，按像素图辨认装备。合成图鉴列出 10 套配方，标明每种材料还差多少，点击材料即可查看获取途径。
+
+[新手教程与操作说明](https://github.com/Zi1ee/Patrol/blob/69af2fd6ebceaeb1b6f684fa8a19332db1e2834b/docs/玩法与教程-3.md) · [3.0 预览版源码](https://github.com/Zi1ee/Patrol/tree/69af2fd6ebceaeb1b6f684fa8a19332db1e2834b)
+
+---
+
+<details>
+<summary>旧版归档：Patrol 2.0 · Golden Hour（下载、操作与构建说明）</summary>
 
 # Patrol 2.0 · Golden Hour
 
@@ -8,8 +29,8 @@
 
 ## 下载
 
-- [Windows x64 便携版 Patrol.exe](https://github.com/Zi1ee/Patrol/releases/latest/download/Patrol.exe) — 下载后双击，在独立窗口里离线玩。
-- [浏览器离线版 Patrol.html](https://github.com/Zi1ee/Patrol/releases/latest/download/Patrol.html) — 下载后用支持 WebGL 2 的浏览器打开。
+- [Windows x64 便携版 Patrol.exe](https://github.com/Zi1ee/Patrol/releases/download/patrol-2.0-desktop/Patrol.exe) — 下载后双击，在独立窗口里离线玩。
+- [浏览器离线版 Patrol.html](https://github.com/Zi1ee/Patrol/releases/download/patrol-2.0-desktop/Patrol.html) — 下载后用支持 WebGL 2 的浏览器打开。
 
 桌面版和浏览器版均支持 1080p、WASD 飞行控制，以及鼠标左右键、中键和侧键的自定义绑定。
 
@@ -81,3 +102,5 @@ npm run test:soak
 测试使用 Playwright Core 和本机的 Chrome、Edge 或 Chromium。可通过 `PATROL_CHROME` 指定其他浏览器可执行文件。Windows 多显卡系统可以为验收进程设置 `PATROL_AMD_LUID`。长跑默认 1800 秒，样本记录在 `test-results/soak.json`。
 
 [截图索引](docs/screenshots/README.md) · [技术架构](docs/技术架构设计.md) · [测试报告](docs/测试报告.md) · [更新日志](CHANGELOG.md)
+
+</details>
