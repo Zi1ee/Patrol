@@ -70,8 +70,10 @@ async function openGame() {
   const { webContents } = window;
   webContents.on('will-navigate', event => event.preventDefault());
   webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  webContents.session.setPermissionRequestHandler((_contents, _permission, respond) => respond(false));
-  webContents.session.setPermissionCheckHandler(() => false);
+  const allowPointerLock = (contents, permission) =>
+    contents === webContents && permission === 'pointerLock' && webContents.getURL() === gameURL;
+  webContents.session.setPermissionRequestHandler((contents, permission, respond) => respond(allowPointerLock(contents, permission)));
+  webContents.session.setPermissionCheckHandler(allowPointerLock);
 
   if (!hiddenTest) window.once('ready-to-show', () => window?.show());
   window.on('closed', () => { window = null; });

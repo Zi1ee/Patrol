@@ -17,7 +17,7 @@ async function waitFor(page, predicate) {
 
 async function main() {
   const profile = await mkdtemp(join(tmpdir(), 'patrol-desktop-test-'));
-  const executablePath = resolve(__dirname, '../dist/desktop/win-unpacked/Patrol.exe');
+  const executablePath = process.env.PATROL_DESKTOP_EXE || resolve(__dirname, '../dist/desktop/win-unpacked/Patrol.exe');
   const args = ['--patrol-hidden-test', '--user-data-dir=' + profile];
   let desktop = await _electron.launch({ executablePath, args });
   const errors = [];
@@ -42,6 +42,7 @@ async function main() {
     await page.locator('#launch').click();
     await page.locator('[data-cmd=launch]').click();
     await waitFor(page, () => game.playing);
+    assert.equal(await page.evaluate(() => getComputedStyle(skybox).cursor), 'none');
     await page.keyboard.down('ControlLeft');
     await page.keyboard.down('w');
     await waitFor(page, () => ship.boost && input.axisY === 1);
@@ -53,6 +54,9 @@ async function main() {
     await page.mouse.click(x, y, { button: 'left' });
     await page.mouse.click(x, y, { button: 'right' });
     await waitFor(page, () => game.run.ammo < 260 && game.run.reserve === 15);
+    await page.keyboard.press('Escape');
+    await waitFor(page, () => game.phase === 'paused' && document.pointerLockElement === null);
+    assert.notEqual(await page.locator('[data-cmd=resume]').evaluate(button => getComputedStyle(button).cursor), 'none');
     assert.equal(await page.evaluate(() => gl.getError()), 0);
     await page.evaluate(() => { options.language = 'zh'; store.set('options', options); });
     await desktop.close();

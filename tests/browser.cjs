@@ -33,7 +33,10 @@ async function start(mode,config={}){
   await until("game.playing && game.run.config.mode==='"+mode+"'");
 }
 async function view(mode){
-  await page.locator('[data-camera="'+mode+'"]').click();
+  if(await evaluate(()=>document.pointerLockElement===skybox)){
+    const current=await evaluate(()=>cameraMode);
+    for(let i=0;i<(mode-current+3)%3;i++) await page.keyboard.press('Space');
+  }else await page.locator('[data-camera="'+mode+'"]').click();
   await until('cameraMode==='+mode+' && blendTime>=1 && (cameraMode!==2||cockpitOpacity>.94)');
 }
 async function center(){await page.mouse.move(720,447);}
@@ -106,7 +109,7 @@ async function extended(file){
   await until("ship.clearance<9.8 && particles.some(p=>p.style==='spray')");
   await snap('07-water-skimming');
 
-  await page.locator('[data-cmd=flightpause]').click();
+  await page.keyboard.press('Escape');await until("game.phase==='paused'");
   await page.locator('#patrol-dialog [data-cmd=settings]').click();
   await page.locator('[data-tab=graphics]').click();
   await page.locator('[data-opt=day]').selectOption('night');
@@ -171,7 +174,7 @@ async function extended(file){
   await sideClick(desktopInput,'back');await until('ship.rollRemaining>0');
   await sideClick(desktopInput,'forward');await until('ship.gearDown');
   assert.equal(await evaluate(()=>location.hash),'#in-flight');
-  await page.locator('[data-cmd=flightpause]').click();
+  await page.keyboard.press('Escape');await until("game.phase==='paused'");
   await page.locator('#patrol-dialog [data-cmd=settings]').click();
   await page.locator('[data-tab=controls]').click();
   await page.locator('[data-bind=boost]').click();
@@ -251,6 +254,8 @@ async function main(){
   await page.evaluate(()=>document.fonts.ready.then(()=>true));
   await snap('01-main-menu');
   await start('free');
+  await until('document.pointerLockElement===skybox');
+  assert.equal(await evaluate(()=>getComputedStyle(skybox).cursor),'none');
   await center();
   await until('game.run.time>.35');
   const heading=await evaluate(()=>ship.yaw);
@@ -260,10 +265,9 @@ async function main(){
   assert.ok(await evaluate(([yaw,pitch])=>ship.yaw===yaw&&Math.abs(ship.pitch-pitch)<.04,planeForward));
   const forward=await evaluate(()=>camera.f);
   await page.keyboard.down('AltLeft');
-  await page.mouse.move(1200,540,{steps:4});
-  await until('game.looking && dot(camera.f,frameAxes(ship.yaw,0,0).f)<.96');
+  await page.mouse.move(300,540,{steps:4});
+  await page.waitForFunction(f=>game.looking&&dot(camera.f,f)<.96,forward);
   assert.equal(await evaluate(()=>ship.yaw),heading);
-  assert.ok(await evaluate(f=>dot(camera.f,f)<.96,forward));
   await page.keyboard.up('AltLeft');
   await page.keyboard.down('d');await until('ship.yaw>.08');await page.keyboard.up('d');
   const throttle=await evaluate(()=>ship.throttle);
@@ -291,12 +295,15 @@ async function main(){
   await page.keyboard.press('g');await until('!options.radar');
   await page.keyboard.press('g');await until('options.radar');
   await page.keyboard.press('Escape');await until("game.phase==='paused'");
+  await until('document.pointerLockElement===null');
+  assert.notEqual(await page.locator('[data-cmd=resume]').evaluate(button=>getComputedStyle(button).cursor),'none');
   const pauseTime=await evaluate(()=>game.run.time);
   await page.waitForTimeout(250);
   assert.equal(await evaluate(()=>game.run.time),pauseTime);
   await page.locator('[data-cmd=map]').click();await until("ui.view==='map'");
   assert.ok(await page.locator('#tactical-map').isVisible());
   await page.locator('[data-cmd=resume]').click();await until('game.playing');
+  await until('document.pointerLockElement===skybox');
   await start('dogfight',{count:2,difficulty:'easy'});
   await until("game.actors.length===2 && (game.run.events.SEARCH||0)>0");
   await page.keyboard.press('Tab');await until('Boolean(game.run.target)');

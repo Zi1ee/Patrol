@@ -48,12 +48,13 @@ const game=(()=>{
     if(api.run?.time>0) saveRun();
     clearRound();
     api.phase='menu';started=false;
+    releasePointer();
     skybox.classList.remove('live','paused','ended');
     selectCamera(1);blendTime=1;
     ui.close();ui.refresh();
     if(ready) $('#launch').focus({preventScroll:true});
   }
-  function startRound(config){
+  function startRound(config,gesture){
     if(!ready || api.phase==='loading') return;
     if(api.run?.time>0) saveRun();
     clearRound();started=false;
@@ -65,6 +66,7 @@ const game=(()=>{
     options.difficulty=difficulty; store.set('options',options);
     if(!options.muted && !sound) toggleSound(true);
     api.phase='loading'; ui.close();ui.refresh();
+    capturePointer(gesture);
     requestAnimationFrame(()=>{
       if(api.phase!=='loading') return;
       api.run={config:chosen,profile:DIFFICULTY[difficulty],seed,time:0,distance:0,score:0,kills:0,shots:0,hits:0,taken:0,
@@ -85,14 +87,15 @@ const game=(()=>{
       unlock('flight');ui.refresh();emit('sortie',chosen);
     });
   }
-  function restart(){ if(api.run) startRound(api.run.config); }
-  function togglePause(){
+  function restart(gesture){ if(api.run) startRound(api.run.config,gesture); }
+  function togglePause(gesture){
     if(api.phase==='playing'){
-      api.phase='paused';clearInput();skybox.classList.add('paused');
+      api.phase='paused';releasePointer();clearInput();skybox.classList.add('paused');
       ui.open('pause');ui.refresh();refreshAudio();
     }else if(api.phase==='paused'){
       api.phase='playing';skybox.classList.remove('paused');
       ui.close();ui.refresh();refreshAudio();
+      capturePointer(gesture);
     }
   }
   function finish(won,reason){
@@ -107,7 +110,7 @@ const game=(()=>{
     }
     if(won) stats.wins++;
     saveRun();
-    api.phase='end';clearInput();skybox.classList.add('ended');skybox.classList.remove('paused');
+    api.phase='end';releasePointer();clearInput();skybox.classList.add('ended');skybox.classList.remove('paused');
     playCue(won?'victory':'failure');
     ui.open('result');ui.refresh();emit('result',run.finish);
   }
@@ -570,13 +573,26 @@ const game=(()=>{
     tuning.stall=adv&&ship.speed<29?-(29-ship.speed)*.027:0;tuning.gain=adv?.059:.037;
     return tuning;
   }
+  function capturePointer(gesture){
+    if(!gesture?.isTrusted||gesture.pointerType==='touch'||gesture.sourceCapabilities?.firesTouchEvents||
+       !matchMedia('(any-pointer:fine)').matches||document.pointerLockElement) return;
+    try{skybox.requestPointerLock?.()?.catch(()=>{});}catch{}
+  }
+  function releasePointer(){
+    if(document.pointerLockElement===skybox) document.exitPointerLock();
+  }
   function movePointer(e,touch=false){
     const rect=skybox.getBoundingClientRect();
+    const pitchSensitivity=options.sensitivity*(options.inverted?-1:1);
+    if(!touch&&document.pointerLockElement===skybox){
+      lookX=clamp(lookX+e.movementX*2.12/rect.width*options.sensitivity,-1,1);
+      lookY=clamp(lookY+e.movementY*2.16/rect.height*pitchSensitivity,-1,1);
+      return;
+    }
     const u=clamp((e.clientX-rect.left)/rect.width,0,1),v=clamp((e.clientY-rect.top)/rect.height,0,1);
     const relative=touch&&api.touchOrigin&&cameraMode!==0, radius=Math.min(rect.width,rect.height)*.24;
     const dx=relative?(e.clientX-api.touchOrigin[0])/radius:(u-.5)*2.12;
     const dy=relative?(e.clientY-api.touchOrigin[1])/radius:(v-.5)*2.16;
-    const pitchSensitivity=options.sensitivity*(options.inverted?-1:1);
     if(!touch){
       lookX=clamp(dx*options.sensitivity,-1,1);
       lookY=clamp(dy*pitchSensitivity,-1,1);
@@ -587,8 +603,8 @@ const game=(()=>{
     input.x=curve(dx*options.sensitivity);input.y=curve(dy*pitchSensitivity);
   }
   const actionFor=code=>Object.keys(options.keys).find(action=>options.keys[action]===code);
-  function startInput(action,code){
-    if(action==='pause'){togglePause();return;}
+  function startInput(action,code,gesture){
+    if(action==='pause'){togglePause(gesture);return;}
     if(input.keys.has(code)) return;
     input.keys.add(code);
     switch(action){
@@ -611,6 +627,7 @@ const game=(()=>{
     const interactive=e=>e.target instanceof Element&&e.target.closest('button, input, select, textarea');
     const onFlight=e=>api.playing&&e.target instanceof Node&&skybox.contains(e.target)&&!interactive(e);
     const claimedMouse=new Set();
+    let pointerWasLocked=false, automaticPauseAt=-Infinity;
     const claim=e=>{
       claimedMouse.add(e.button);
       e.preventDefault();e.stopPropagation();
@@ -619,7 +636,8 @@ const game=(()=>{
       if(ui.rebind(e,e.code)) return;
       const action=actionFor(e.code);
       if(action==='pause'&&(api.playing||api.phase==='paused'&&ui.view==='pause')){
-        e.preventDefault();if(!e.repeat) startInput(action,e.code);
+        e.preventDefault();
+        if(!e.repeat && (api.playing||e.code!=='Escape'||performance.now()-automaticPauseAt>230)) startInput(action,e.code,e);
         return;
       }
       if(!api.playing){
@@ -643,7 +661,8 @@ const game=(()=>{
       const resume=action==='pause'&&api.phase==='paused'&&ui.view==='pause'&&(e.button!==0||!interactive(e));
       if(!resume&&!onFlight(e)) return;
       if(action||e.button>=3) claim(e);
-      if(action) startInput(action,code);
+      if(!resume&&action!=='pause'&&action!=='map'&&e.button===0) capturePointer(e);
+      if(action) startInput(action,code,e);
     },true);
     window.addEventListener('mouseup',e=>{
       if(e.sourceCapabilities?.firesTouchEvents) return;
@@ -662,7 +681,19 @@ const game=(()=>{
     skybox.addEventListener('mousemove',e=>{
       if(api.looking&&onFlight(e)) movePointer(e);
     });
-    window.addEventListener('blur',()=>{claimedMouse.clear();clearInput();});
+    document.addEventListener('pointerlockchange',()=>{
+      const locked=document.pointerLockElement===skybox;
+      if(locked&&!api.playing&&api.phase!=='loading') releasePointer();
+      if(!locked&&pointerWasLocked&&api.playing){
+        automaticPauseAt=performance.now();
+        togglePause();
+      }
+      pointerWasLocked=locked;
+    });
+    window.addEventListener('blur',()=>{
+      claimedMouse.clear();clearInput();
+      if(api.playing&&document.pointerLockElement===skybox) togglePause();
+    });
     document.addEventListener('visibilitychange',()=>{if(document.hidden){clearInput();if(api.playing)togglePause();}});
     window.addEventListener('pagehide',()=>{if(api.run?.time>0)saveRun();});
   }
@@ -738,6 +769,7 @@ const game=(()=>{
   function graphicsLost(){
     if(api.run) saveRun();
     api.phase='menu';started=false;
+    releasePointer();
     skybox.classList.remove('live','paused','ended');ui.close();ui.refresh();clearRound();
   }
   function actorMesh(a){

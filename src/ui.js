@@ -110,7 +110,7 @@ const ui=(()=>{
       '<div class="trophy"><strong>'+esc(pair(name))+'</strong><span class="'+(stats.achievements.includes(k)?'earned':'')+'">'+
       (stats.achievements.includes(k)?word('Earned','已解锁'):word('Locked','未解锁'))+'</span></div>').join('')+nav([finishButton()])];
     if(page==='controls') return [word('Flight controls','操作说明'),
-      '<p class="modal-copy">'+word('Use the flight keys below to steer. Hold Free look to move the camera with your mouse. On touch screens, drag to steer and use the on-screen combat buttons.','用下方的飞行键控制飞机。按住自由观察键时，移动鼠标可调整视角。触屏设备可拖动转向，并用屏幕按钮操作武器。')+'</p>'+
+      '<p class="modal-copy">'+word('Use the flight keys below to steer. Hold Free look and move your mouse to look around. Press Escape to pause and release the flight pointer. On touch screens, drag to steer and use the on-screen combat buttons.','用下方的飞行键控制飞机。按住自由观察键并移动鼠标可调整视角。按 Esc 暂停并释放鼠标。触屏设备可拖动转向，并用屏幕按钮操作武器。')+'</p>'+
       '<div class="key-grid">'+Object.entries(fields).map(([id,title])=>'<label>'+esc(pair(title))+'<kbd>'+esc(formatKey(options.keys[id]))+'</kbd></label>').join('')+'</div>'+nav([finishButton()])];
     if(page==='map') return [word('Tactical map','战术地图'),'<div class="map-layout"><canvas id="tactical-map" width="386" height="310"></canvas><div class="map-legend">'+
       [['#fff2d3','Player','玩家'],['#fa8c72','Hostile','敌机'],['#8ed7df','Friendly','友机'],['#ffe494','Objective','目标'],['#edc07c','Airfield','机场']].map(([color,en,zh])=>
@@ -143,13 +143,13 @@ const ui=(()=>{
     rebinding='';history.length=0;view='';
     if(dialog().open) dialog().close();
   }
-  function back(){
+  function back(gesture){
     if(rebinding){rebinding='';drawDialog();return;}
     if(view==='result') return;
     const parent=history.pop();
     if(parent){view=parent;drawDialog();dialog().querySelector('button')?.focus();return;}
     if(game.phase==='paused'){
-      if(view==='pause') game.togglePause();
+      if(view==='pause') game.togglePause(gesture);
       else open('pause');
     }else close();
   }
@@ -279,7 +279,7 @@ const ui=(()=>{
       '<figure id="radar-module"><canvas id="contact-scope" width="117" height="108" aria-label="Combat radar"></canvas><pre id="engine-scope" hidden></pre><figcaption><span>RADAR</span><span>0.8 KM</span></figcaption></figure></div>');
     $('.tools').insertAdjacentHTML('afterbegin','<nav id="brief-nav" aria-label="Game menu"></nav>');
     document.body.insertAdjacentHTML('beforeend','<dialog id="patrol-dialog" aria-labelledby="dialog-title"></dialog>');
-    dialog().addEventListener('cancel',e=>{e.preventDefault();back();});
+    dialog().addEventListener('cancel',e=>{e.preventDefault();back(e);});
     document.addEventListener('input',e=>{if(e.target.type==='range') changeOpt(e);});
     document.addEventListener('change',e=>{
       const name=e.target.dataset.cfg;
@@ -303,11 +303,11 @@ const ui=(()=>{
       if(!action) return;
       game.playCue('select');
       if(['settings','controls','stats','achievements','map'].includes(action)){open(action);return;}
-      if(action==='back') back();
-      if(action==='launch') game.startRound({...cfg,mission:cfg.mode==='dogfight'?cfg.mission:''});
+      if(action==='back') back(e);
+      if(action==='launch') game.startRound({...cfg,mission:cfg.mode==='dogfight'?cfg.mission:''},e);
       if(action==='menu') game.menu();
-      if(action==='restart') game.restart();
-      if(action==='resume'||action==='flightpause') game.togglePause();
+      if(action==='restart') game.restart(e);
+      if(action==='resume'||action==='flightpause') game.togglePause(e);
       if(action==='flightmap'){game.togglePause();open('map');}
       if(action==='resetkeys'){options.keys={...DEFAULT_KEYS};store.set('options',options);refresh();drawDialog();}
       if(action==='avionics'){compact=!compact;refresh();}
