@@ -4,7 +4,7 @@ cd /d "%~dp0"
 if not exist node_modules\playwright-core\package.json (
   call npm ci || goto failed
 )
-if not exist dist\desktop\win-unpacked\Patrol.exe if not exist desktop\node_modules\electron\package.json (
+if not exist desktop\node_modules\semver\package.json (
   call npm --prefix desktop ci || goto failed
 )
 call npm run build || goto failed

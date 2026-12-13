@@ -1,0 +1,16 @@
+/* Optional desktop-only update note. It never occupies a menu selection slot. */
+#home-update-badge{
+  grid-column:1/-1;justify-self:start;margin:0 0 6px;
+  padding:4px 8px;border-left:2px solid #c9f7ba;
+  color:#e8ffde;background:#241d31de;
+  font-size:11px;line-height:1.25;font-weight:650;letter-spacing:.025em;
+}
+#desktop-updates{min-width:0;padding:clamp(12px,3vw,22px);display:grid;gap:11px}
+#desktop-updates :is(h3,p){margin:0}
+#desktop-updates .update-version{font-family:var(--mono);font-size:.83rem;color:var(--amber);overflow-wrap:anywhere}
+#desktop-updates .update-status{color:var(--cream);line-height:1.5}
+#desktop-updates .update-note{font-size:.82rem;line-height:1.5;color:#dac4bc}
+#desktop-updates .update-meter:not([hidden]){display:flex;align-items:center;gap:12px;font-family:var(--mono)}
+#desktop-updates progress{width:min(100%,23rem);height:10px;accent-color:var(--amber)}
+#desktop-updates .update-actions{display:flex;flex-wrap:wrap;gap:6px}
+#desktop-updates .update-actions:empty{display:none}

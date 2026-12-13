@@ -1,6 +1,6 @@
 {
   "name": "patrol-golden-hour",
-  "version": "3.0.0-preview.3",
+  "version": "3.0.0-preview.4",
   "private": true,
   "scripts": {
     "build": "node scripts/build.mjs",
@@ -11,6 +11,8 @@
     "test:desktop3": "node tests/desktop3.cjs",
     "test:server": "node tests/server-browser.cjs",
     "test:3": "node tests/patrol3.cjs",
+    "build:installer3": "node scripts/installer3.cjs Patrol-3-Update",
+    "test:updates": "node --test tests/update-policy.cjs && node tests/update-ui.cjs",
     "test:deterministic": "node tests/deterministic.cjs",
     "test:desktop": "node tests/desktop.cjs",
     "test:resources": "node tests/resources.cjs",

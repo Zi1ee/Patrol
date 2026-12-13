@@ -1,6 +1,7 @@
 node_modules/
 test-results/
 dist/desktop/
+dist/installer3/
 dist/Patrol-3.html
 server/target/
 server/data/

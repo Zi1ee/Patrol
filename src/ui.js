@@ -130,9 +130,13 @@ const ui=(()=>{
   }
   function settings(){
     const tabs=[['flight','Flight','飞行'],['graphics','Graphics','画质'],['hud','Survival HUD','生存界面'],['audio','Audio','音频'],['controls','Controls','操控']];
+    if(desktopUpdates.enabled())tabs.push(['updates','Updates','更新']);
+    else if(tab==='updates')tab='flight';
     let html='<div class="tabs" role="tablist">'+tabs.map(([id,en,zh])=>
       '<button class="tab-button" type="button" role="tab" aria-selected="'+(tab===id)+'" data-tab="'+id+'">'+word(en,zh)+'</button>').join('')+'</div>';
-    if(tab==='flight'){
+    if(tab==='updates'){
+      html+=desktopUpdates.markup();
+    }else if(tab==='flight'){
       html+='<div class="options-well">'+row(word('Language','语言'),pick('language',options.language,[['en','English'],['zh','简体中文']]))+
         row(word('Flight model','飞行模型'),pick('flight',options.flight,[['arcade',word('Arcade','街机')],['advanced',word('Advanced','进阶')]]))+
         row(word('Advanced terrain assist','进阶地形保护'),check('protect',options.protect))+
@@ -249,12 +253,14 @@ const ui=(()=>{
     el.classList.toggle('narrow',!['setup','settings','map','controls','lessons','campaign','hangar','survival-prep','achievements'].includes(view));
     el.innerHTML='<header class="dialog-head"><div><small>PATROL 3.0</small><h2 id="dialog-title">'+esc(title)+'</h2></div>'+
       (view==='result'||view==='account'&&account.locked?'':'<button type="button" class="close" aria-label="'+word('Close','关闭')+'" data-cmd="back">×</button>')+'</header><div class="dialog-body">'+body+'</div>';
+    if(view==='settings') desktopUpdates.paint();
     if(view==='map') game.renderRadar($('#tactical-map'),true);
     if(view==='hangar') hangar.drawPreview();
     const node=focus&&el.querySelector(focus);
     if(node) node.focus({preventScroll:true});
   }
   function open(page){
+    if(desktopUpdates.busy()&&view==='settings'&&page!=='settings') return;
     // A free-flight override is local to this plan, not another sortie or pilot.
     if(page==='setup')cfg.plane=account.inventory?.hangar.active||'';
     if(page==='lessons') lessonIndex=tutorial.saves().next%tutorial.steps.length;
@@ -268,10 +274,12 @@ const ui=(()=>{
     first?.focus({preventScroll:true});
   }
   function close(){
+    if(desktopUpdates.busy()&&view==='settings') return;
     rebinding='';history.length=0;view='';
     if(dialog().open) dialog().close();
   }
   function back(gesture){
+    if(desktopUpdates.busy()&&view==='settings') return;
     if(rebinding){rebinding='';drawDialog();return;}
     if(view==='result') return;
     if(view==='account'&&account.locked) return;
@@ -308,6 +316,7 @@ const ui=(()=>{
     $('#combat-layer').hidden=!game.run||Boolean(game.run.photo&&game.playing);
     skybox.classList.toggle('photo',Boolean(game.run?.photo&&game.playing));
     homeMenu.refresh({button,word,esc});
+    desktopUpdates.paintBadge();
     game.refreshAudio();
     const captions=[['Overhead','俯视'],['Chase','追尾'],['Cockpit','驾驶舱']];
     all('button[data-camera]').forEach((b,i)=>{b.textContent=pair(captions[i]);});
@@ -432,6 +441,7 @@ const ui=(()=>{
     homeMenu.bind();
     document.body.insertAdjacentHTML('beforeend','<dialog id="patrol-dialog" aria-labelledby="dialog-title"></dialog>');
     dialog().addEventListener('cancel',e=>{e.preventDefault();back(e);});
+    desktopUpdates.bind();
     $('#lesson-touch').addEventListener('pointerdown',e=>{
       const button=e.target.closest('[data-lesson-input]');
       if(!button||!game.playing) return;
@@ -457,6 +467,8 @@ const ui=(()=>{
     document.addEventListener('click',e=>{
       const b=e.target.closest('button');
       if(!b) return;
+      if(view==='settings'&&b.dataset.updateAction){desktopUpdates.click(b.dataset.updateAction);return;}
+      if(view==='settings'&&desktopUpdates.busy())return;
       if(view==='achievements'&&(b.dataset.goals||b.dataset.claim)){account.rewardClick(b);return;}
       if(view==='hangar'&&(b.dataset.hangar||b.dataset.aircraft||b.dataset.preview||b.dataset.compare||b.dataset.order)){hangar.click(b);return;}
       if(b.dataset.chapter!==undefined){chapterIndex=Number(b.dataset.chapter);levelIndex=chapterIndex*5+1;drawDialog('[data-chapter="'+chapterIndex+'"]');return;}

@@ -1,8 +1,10 @@
-# Patrol 3.0 · Air Combat & Survival（预览版 3）
+# Patrol 3.0 · Air Combat & Survival（预览版 4）
 
-> **[下载 Windows x64 便携版 ZIP](https://github.com/Zi1ee/Patrol/releases/download/v3.0.0-preview.3/Patrol-3.0.0-preview.3-windows-x64.zip)** · [版本说明与校验值](https://github.com/Zi1ee/Patrol/releases/tag/v3.0.0-preview.3)
+> **[下载 Windows x64 便携版 ZIP](https://github.com/Zi1ee/Patrol/releases/download/v3.0.0-preview.4/Patrol-3.0.0-preview.4-windows-x64.zip)** · [版本说明与校验值](https://github.com/Zi1ee/Patrol/releases/tag/v3.0.0-preview.4)
 >
 > 电脑需安装 Edge 或 Chrome。完整解压，进入 `Patrol-3` 文件夹，双击 **Patrol 3.exe**。首次进入请注册本机飞行员，进度保存在当前 Windows 用户下，不会跨电脑同步。
+
+**新版检查**：启动桌面版时会检查同频道新版本，也可在「设置 → 更新」手动检查。发现新版时，首页会提示你打开官方发布页。ZIP 版不会自动安装或在飞行中弹窗。更新时先退出旧版，将新包解压到另一个文件夹，再用原账号登录。
 
 用 **W / S** 或鼠标滚轮在左下角菜单中选择，按 **Enter** 或点击确认。首次游玩可先进入「飞行学院」。声音默认关闭，可在菜单的「声音」中打开；点击右上角用户名查看飞行员资料。
 
@@ -12,7 +14,7 @@
 
 从源码启动请先准备 JDK、Maven、Node.js 和 Edge 或 Chrome，再双击 `Start-Patrol-3.cmd`。改动源码后双击 `Build-Patrol-3.cmd`。仅练习可执行 `npm run build` 后打开 `dist/Patrol-3.html`。
 
-[玩法与教程](docs/玩法与教程-3.md) · [实机录像](docs/screenshots/3.0/academy.webm) · [进度与待办](docs/Patrol-3.0.md) · [关卡、战机、经济与图鉴](docs/数值与图鉴-3.md) · [部署、数据库与 API](docs/部署与接口-3.md) · [实测记录](docs/测试报告-3.md)
+[玩法与教程](docs/玩法与教程-3.md) · [实机录像](docs/screenshots/3.0/academy.webm) · [进度与待办](docs/Patrol-3.0.md) · [关卡、战机、经济与图鉴](docs/数值与图鉴-3.md) · [Windows 更新与存档](docs/Windows-updates-3.md) · [部署、数据库与 API](docs/部署与接口-3.md) · [实测记录](docs/测试报告-3.md)
 
 ## 以下为 2.0 兼容版资料
 

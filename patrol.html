@@ -80,6 +80,7 @@ kbd{font:500 10px var(--mono);letter-spacing:.03em;color:var(--cream);padding:3p
 <link rel="stylesheet" href="src/patrol2.css">
 <link rel="stylesheet" href="src/flightdeck.css">
 <link rel="stylesheet" href="src/home-menu.css">
+<link rel="stylesheet" href="src/desktop-updates.css">
 </head>
 <body>
 <main id="app" class="home">
@@ -113,6 +114,7 @@ kbd{font:500 10px var(--mono);letter-spacing:.03em;color:var(--cream);padding:3p
       </div>
       <div id="home-stack">
         <div id="pilot-card" hidden></div>
+        <div id="home-update-badge" role="status" hidden></div>
         <nav id="brief-nav" aria-label="Main menu">
           <button id="launch" type="button" disabled><span id="launchLabel">BUILDING TERRAIN</span></button>
           <div id="home-routes"></div>
@@ -1514,6 +1516,7 @@ function begin(){
 <script src="src/flightdeck.js"></script>
 <script src="src/world.js"></script>
 <script src="src/home-menu.js"></script>
+<script src="src/desktop-updates.js"></script>
 <script src="src/ui.js"></script>
 <script src="src/account.js"></script>
 <script src="src/hangar.js"></script>
