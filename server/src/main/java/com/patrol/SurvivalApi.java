@@ -91,7 +91,7 @@ class SurvivalApi {
                 if(prep.repairs()>0) InventoryApi.Inventory.take(stock.items(),"repairkit",prep.repairs());
                 for(String part:plane.fitted()) InventoryApi.Inventory.take(stock.items(),part,1);
                 inventory.save(account,stock);
-                loadout=new InventoryApi.Loadout(plane.aircraft(),plane.level(),plane.skin(),plane.fitted(),prep.ammo(),prep.missiles(),prep.repairs());
+                loadout=new InventoryApi.Loadout(plane.aircraft(),plane.level(),plane.skin(),plane.fitted(),prep.ammo(),prep.missiles(),prep.repairs(),plane.gearLevels());
             }
             var attempt=new CampaignAttempt();attempt.id=UUID.randomUUID().toString();attempt.playerId=player;
             attempt.levelNumber=0;attempt.seed=random.nextInt(1,Integer.MAX_VALUE);attempt.createdAt=Instant.now();
@@ -145,7 +145,7 @@ class SurvivalApi {
             int coins=outcome.extracted()&&!repeatTraining?80+Math.min(260,proof.kills()*34)+Math.min(550,value):0;
             int diamonds=outcome.extracted()&&proof.kills()>=4?1:0;
             int experience=outcome.extracted()&&!repeatTraining?80+Math.min(240,proof.kills()*22):Math.min(30,proof.kills()*6);
-            account.coins+=coins;account.diamonds+=diamonds;account.pilotXp+=experience;
+            account.coins+=coins;account.diamonds+=diamonds;PilotMailbox.award(account,experience);
             attempt.stars=outcome.extracted()?1:0;attempt.cargo=inventory.encode(repeatTraining?Map.of():outcome.cargo());
             attempt.settledAt=Instant.now();attempt.kills=proof.kills();attempt.ticks=proof.frames();attempt.shots=proof.shots();
             attempt.damage=proof.damage();attempt.taken=proof.taken();attempt.goldAward=coins;attempt.diamondAward=diamonds;attempt.xpAward=experience;

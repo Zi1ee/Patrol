@@ -11,14 +11,14 @@ const flightDeck=(()=>{
     const item=items[id],lines=[];
     if(id==='coins'){
       lines.push(word('Campaign · first clear or first three stars (+'+campaign.threeStars+').','闯关 · 首次通关，或首次三星（额外 '+campaign.threeStars+' 金币）。'),
-        word('Sell spare gear in Equipment, claim rewards or extract from Survival.','在装备页出售闲置装备、领取成就与任务奖励，或在生存模式撤离。'));
+        word('Sell spare gear in the Warehouse, claim rewards or extract from Survival.','在仓库出售闲置装备、领取成就与任务奖励，或在生存模式撤离。'));
     }else if(id==='parts'){
       lines.push(word('Campaign · first clear +'+campaign.parts+'; chapter finale +'+campaign.chapterParts+' instead.',
         '闯关 · 普通关首次通关 +'+campaign.parts+'，每章末关首次通关 +'+campaign.chapterParts+'。'),
-        word('Recycle gear in Equipment for parts equal to its tier, or claim rewards.','在装备页拆解闲置装备，获得与品阶相同数量的零件；也可领取成就与任务奖励。'));
+        word('Recycle gear in the Warehouse for parts equal to its tier, or claim rewards.','在仓库拆解闲置装备，获得与品阶相同数量的零件；也可领取成就与任务奖励。'));
     }else if(item?.price>0){
       const currency=name(item.currency||'coins');
-      lines.push(word('Store › Equipment · '+item.price+' '+currency+' each.','机库 › 商店 › 装备 · 每件 '+item.price+' '+currency+'。'));
+      lines.push(word('Shop › Equipment · '+item.price+' '+currency+' each.','商店 › 装备 · 每件 '+item.price+' '+currency+'。'));
       if(starting.items[id])lines.push(word('Starter inventory ×'+starting.items[id]+' (once).','新账号初始赠送 ×'+starting.items[id]+'，仅一次。'));
     }
     const field=[];
@@ -54,7 +54,7 @@ const flightDeck=(()=>{
       '<span><b>'+status+'</b><small>'+word('Sources','获取途径')+' <i></i></small></span></summary>'+
       '<div class="sources">'+
       (locked||fitted?'<p>'+word('Available ','可用 ')+free+' · '+
-        (locked?word('Unlock in Equipment. ','请在装备页解锁。'):'')+
+        (locked?word('Unlock in the Warehouse. ','请在仓库解锁。'):'')+
         (fitted?word('One copy is equipped.','当前装备占用 1 件，可卸下。'):'')+'</p>':'')+
       sources(id).map(s=>'<p>'+esc(s)+'</p>').join('')+'</div></details>';
   }

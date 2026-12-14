@@ -115,7 +115,7 @@ class Accounts {
         public Profile profile(String id) {
             PlayerAccount p = players.findById(id).orElseThrow();
             try {
-                return new Profile(p.id, p.username, p.avatar, p.createdAt, p.pilotXp, (int) Math.min(50, 1 + p.pilotXp / 500),
+                return new Profile(p.id, p.username, p.avatar, p.createdAt, p.pilotXp, PilotMailbox.level(p.pilotXp),
                         p.coins, p.diamonds, p.parts, json.readTree(p.preferences));
             } catch (IOException error) { throw new IllegalStateException("Account preferences are invalid", error); }
         }

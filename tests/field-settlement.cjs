@@ -4,6 +4,7 @@
 const {_electron}=require('playwright-core');
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const assert=require('node:assert/strict');
+const chooseMode=require('./mode-select.cjs');
 const {randomBytes}=require('node:crypto');
 let exe=process.env.PATROL_TEST_EXE||path.resolve(__dirname,'../dist/desktop/Patrol-3/Patrol 3.exe');
 const profile=fs.mkdtempSync(path.join(os.tmpdir(),'Patrol3-field-test-'));
@@ -58,7 +59,7 @@ async function main(){
     await close();exe=next;await open();await sign('field_pilot');
     assert.equal(await page.evaluate(()=>tutorial.saves().next),8);
     console.log('PASS existing pilot profile and tutorial restored.');
-    await click('#launch');await click('[data-mode=survival]');await cmd('survival-prep');
+    await click('#launch');await chooseMode(page,'survival');await cmd('survival-prep');
     await cmd('survival-launch');await wait(()=>game.playing&&game.run.expedition);
     const start=Date.now();
     const opening=await page.evaluate(()=>{

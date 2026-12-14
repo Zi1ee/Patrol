@@ -6,7 +6,7 @@ const tutorial=(()=>{
     lesson('turn',['Left and right','左右转向'],['Turn left, then right. Hold each direction briefly.','先左转再右转，每个方向短按一会儿。'],['left','right'],s=>(Math.min(1,s.left/.24)+Math.min(1,s.right/.24))/2,[['left',.8],['right',.8]]),
     lesson('climb',['Climb','爬升'],['Climb at least 20 feet from your starting altitude.','将飞机抬升到比本步起点高至少 20 英尺。'],['up'],s=>s.climb/8.2,[['up',1.25]]),
     lesson('dive',['Dive','俯冲'],['Descend at least 20 feet. Ease off near the lake.','降低至少 20 英尺。接近湖面时松开按键。'],['down'],s=>s.dive/8.2,[['down',1.25]]),
-    lesson('throttle',['Throttle','油门'],['Raise and lower the throttle by 15 percentage points.','将油门提高和降低各至少 15 个百分点。'],['powerUp','powerDown'],s=>(Math.min(1,s.powerUp/.149)+Math.min(1,s.powerDown/.149))/2,[['powerUp',.65],['powerDown',.65]]),
+    lesson('throttle',['Airbrake','减速制动'],['Hold the brake until the aircraft slows down. Release it to return to cruising.','按住制动键直到战机减速，松开后自动恢复巡航。'],['brake'],s=>s.brake/.55,[['brake',1.2],['',.55]]),
     lesson('boost',['Afterburner','后燃器'],['Hold boost until the aircraft accelerates.','持续加力，直到飞机明显加速。'],['boost'],s=>s.boost/1.2,[['boost',1.5]]),
     lesson('bank',['Bank','侧倾横滚'],['Bank the plane with a turn, then release the control to level it.','转向让机翼侧倾，再松开按键让机翼恢复水平。'],['left','right'],s=>s.levelled?1:s.banked?.5:0,[['left',.7],['',.8]]),
     lesson('roll',['Barrel roll','桶滚'],['Trigger a roll and let the full rotation finish.','启动桶滚，等待飞机转完一周。'],['roll'],s=>s.rolled?1:s.roll?.5:0,[['roll',.92]]),
@@ -15,7 +15,7 @@ const tutorial=(()=>{
     lesson('lock',['Missile lock','导弹锁定'],['Select the drone and hold it ahead until the missile lock fills.','选中靶机，让它留在机头前方，直到导弹锁定条填满。'],['target'],s=>s.lock,[['target',1.45]],'lock'),
     lesson('gun',['Cannon hit','机炮击毁'],['Hold the fire button when the green cannon brackets appear. Destroy the drone using the cannon.','出现绿色机炮锁定框后按住机炮，用机炮击毁靶机。'],['cannon'],s=>s.gunKill?1:Math.min(.95,s.gunHits/4),[['',.28],['cannon',.6]],'gun'),
     lesson('missile',['Missile hit','导弹命中'],['Select the drone, wait for lock and hit it with a missile.','选中靶机，等待锁定后发射导弹并命中。'],['target','launch'],s=>s.missileHit?1:s.lock*.65,[['target',1.65],['launch',2.2]],'missile'),
-    lesson('look',['Free look','自由观察'],['Hold the free-look control and move the pointer to look around.','按住自由观察键并移动鼠标，转动视角。触屏可切换视角完成本步。'],['look','camera'],s=>s.looked?1:0,[['look',2.6],['',.5]]),
+    lesson('look',['Free look','自由观察'],['Hold free look to glance right without moving the aircraft.','按住自由观察键向右观察，战机航向不变。'],['look'],s=>s.looked?1:0,[['look',2],['',.5]]),
     lesson('gear',['Landing gear','起落架'],['Deploy the gear and wait until it is fully extended.','放下起落架，等待完全展开。'],['gear'],s=>s.gear,[['gear',1.2]]),
     lesson('map',['Tactical map','战术地图'],['Open the map and resume your flight.','打开战术地图，再点击继续飞行。'],['map'],s=>Number(s.map)),
     lesson('pause',['Pause and resume','暂停与继续'],['Pause and then resume the flight.','暂停游戏，再点击继续飞行。'],['pause'],s=>Number(s.pause)),
@@ -35,7 +35,7 @@ const tutorial=(()=>{
     return {next:next<0?steps.length:next,completed};
   }
   function create(index){
-    return {index,age:0,steady:0,left:0,right:0,powerUp:0,powerDown:0,boost:0,climb:0,dive:0,
+    return {index,age:0,steady:0,left:0,right:0,brake:0,boost:0,climb:0,dive:0,
       radarOff:false,radarOn:false,targetSeen:false,map:false,pause:false,photoHidden:false,photoDone:false,
       altitude:ship.p[1],throttle:ship.throttle,gear:0,lock:0,gunHits:0,views:new Set([cameraMode])};
   }
@@ -112,7 +112,7 @@ const tutorial=(()=>{
     }
     if(action==='target'&&s.radarOn&&run.radar&&s.target&&s.target===run.target) s.targetSeen=true;
     if(action==='map'||action==='pause') s[action]=true;
-    if(action==='camera'&&matchMedia('(pointer:coarse)').matches) s.looked=true;
+    if(action==='look') s.looked=true;
     if(action==='photo'){
       s.photoHidden ||= run.photo;
       s.photoDone ||= s.photoHidden&&!run.photo;
@@ -129,10 +129,7 @@ const tutorial=(()=>{
     if(turn>.3&&ship.bank<-.13) s.right+=dt;
     if(pitch>.25) s.climb=Math.max(s.climb,ship.p[1]-s.altitude);
     if(pitch<-.25) s.dive=Math.max(s.dive,s.altitude-ship.p[1]);
-    const powerChange=ship.throttle-s.throttle;
-    s.powerUp+=Math.max(0,powerChange);
-    s.powerDown+=Math.max(0,-powerChange);
-    s.throttle=ship.throttle;
+    s.brake=game.pressed('brake')&&ship.throttle<.36?s.brake+dt:0;
     s.boost=ship.boost&&ship.speed>44?s.boost+dt:0;
     s.banked ||= Math.abs(ship.bank)>.30;
     s.levelled ||= s.banked&&Math.abs(ship.bank)<.10;

@@ -1,0 +1,127 @@
+/* Patrol 4 quartermaster and bay: brass labels, carbon panels and mint instrumentation. */
+#patrol-dialog:is([data-view=hangar],[data-view=account-warehouse],[data-view=shop]) {width:min(1050px,calc(100vw - 28px));}
+.market4-shell{--bay-bg:#191822;--bay-line:#5d4b5a;--bay-text:#f4deca;--bay-muted:#ccb8b8;--bay-accent:#ffc78d;--bay-cool:#a1e8cb;min-width:0;color:var(--bay-text);}
+.market4-shell,.market4-shell :is(section,article,button,label,td,th){box-sizing:border-box;}
+.market4-shell h3,.market4-shell h4{margin:0;color:var(--cream);line-height:1.3}
+.market4-shell h3{font:600 clamp(15px,2vw,19px)/1.25 var(--pixel);}
+.market4-shell h4{font-size:15px}
+.market4-shell :is(small,.market4-hint,.hangar4-xp){color:var(--bay-muted);font-size:12px}
+.market4-shell :is(.market4-section-head,.market4-pane>header,.hangar4-cosmetics)>div>small{display:block;color:var(--bay-accent);font:10px var(--mono);letter-spacing:.095em;margin-bottom:4px}
+.market4-wallet{display:flex;flex-wrap:wrap;padding-bottom:10px;border-bottom:1px solid var(--bay-line);margin-bottom:12px;}
+.market4-wallet .item-art{width:22px;height:22px}
+.market4-tabs{display:flex;flex-wrap:wrap;gap:6px;align-items:start;margin-bottom:12px}
+.market4-tabs button{flex:0 1 auto;min-height:34px}
+.market4-tabs button[aria-pressed=true]{background:#ffc486;color:#251724;border-color:#ffda9d;box-shadow:inset 0 -3px #c27c58;font-weight:700}
+.market4-hint{margin:0 0 10px;line-height:1.55}
+.market4-empty{padding:1em;color:var(--bay-muted);line-height:1.5}
+.market4-warehouse,.hangar4-grid{display:grid;grid-template-columns:minmax(0, .78fr) minmax(0, 1.65fr);gap:12px}
+.hangar4-grid{grid-template-columns:minmax(0,.72fr) minmax(0,1.5fr)}
+.market4-pane{display:flex;flex-direction:column;min-width:0;background:var(--bay-bg);border:1px solid var(--bay-line)}
+.market4-pane>header,.market4-section-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--bay-line)}
+.market4-pane>header{background:linear-gradient(110deg,#352735,#231e2c)}
+.market4-pane>header b{font:600 14px var(--mono);color:var(--bay-cool);white-space:nowrap}
+.market4-section-head{margin-bottom:10px;background:#28222e;border:1px solid var(--bay-line)}
+.market4-section-head span{color:var(--bay-cool);font-size:12px}
+.market4-active{margin:9px 12px;color:#ead2b3;font-size:12px}
+.market4-equipped{list-style:none;margin:0;padding:0 10px;overflow:auto;max-height:clamp(150px,36dvh,320px);overscroll-behavior:contain}
+.market4-equipped>li{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;align-items:center;gap:7px;min-height:53px;border-bottom:1px solid #453848}
+.market4-equipped>li.market4-empty{display:block;border:0}
+.market4-equipped>li strong,.market4-item strong{display:block;color:var(--cream);font-size:13px}
+.market4-equipped>li small,.market4-item small{display:block;line-height:1.3}
+.market4-slot{font:11px var(--mono);color:var(--bay-accent)}
+.market4-preset,.market4-filters,.market4-section-head label{display:flex;flex-wrap:wrap;align-items:end;gap:6px}
+.market4-preset{margin-top:auto;padding:10px;border-top:1px solid #423747}
+.market4-filters{padding:9px 10px}
+.market4-shell label{display:grid;gap:3px;color:var(--bay-muted);font-size:12px}
+.market4-shell :is(input,select){color:var(--bay-text);background:#18151e;border:1px solid var(--bay-line);min-height:31px;padding:3px 6px;border-radius:0;font:inherit;max-width:100%}
+.market4-shell input[type=number]{width:5.5em}
+.market4-shell input[type=search]{width:10em}
+.market4-shell :is(button,select,input,summary,[tabindex]):focus-visible{outline:2px solid var(--bay-cool);outline-offset:-2px}
+.market4-table{overflow:auto;max-height:clamp(190px,39dvh,390px);overscroll-behavior:contain;scrollbar-color:#896b7a #292332;scrollbar-width:thin}
+.market4-table table{width:100%;border-collapse:collapse;text-align:left;font-size:12px}
+.market4-table thead{position:sticky;top:0;z-index:1;background:#312637}
+.market4-table :is(th,td){padding:5px 7px;border-bottom:1px solid #443846}
+.market4-table th{font-weight:400}
+.market4-table th .outline{border:0;padding:5px;background:none;font:inherit;min-height:25px;color:#f4dcc9}
+.market4-table th[aria-sort=descending] button::after{content:' ▼';color:var(--bay-cool)}
+.market4-table th[aria-sort=ascending] button::after{content:' ▲';color:var(--bay-cool)}
+.market4-table td:not(:first-child){white-space:nowrap}
+.market4-table tr:nth-child(even){background:#211b28}
+.market4-table tr:focus-within,.market4-table tr:hover,.market4-equipped li:hover{background:#332737}
+.market4-item{display:flex;align-items:center;gap:7px;min-width:0}
+.market4-item>span{min-width:0}
+.market4-item small{overflow-wrap:anywhere}
+.market4-lock{display:inline-block;color:var(--bay-accent);font-size:10px;vertical-align:middle;margin-right:4px}
+.market4-more{min-width:30px;min-height:31px;padding:0 5px;border:1px solid #6b5365;color:#fee2c7;background:#332639;font:18px/1 var(--mono)}
+.market4-more:hover,.market4-more[aria-expanded=true]{color:var(--bay-cool);border-color:var(--bay-cool)}
+.market4-context{position:fixed;z-index:6;min-width:9rem;display:grid;padding:4px;background:#251c2c;border:1px solid #b58776;box-shadow:4px 5px #110f19b8}
+.market4-context[hidden]{display:none}
+.market4-context button{padding:8px 12px;color:var(--bay-text);background:none;border:0;text-align:left;font-size:13px;min-height:33px}
+.market4-context button:is(:focus,:hover):not(:disabled){background:#483343;color:#fff8e9;outline-offset:-2px}
+.market4-context button:disabled{opacity:.48}
+.market4-sr{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+.market4-comparison{display:flex;justify-content:space-between;gap:10px;margin-top:12px;padding:12px 14px;background:#241d2c;border-left:2px solid var(--bay-cool)}
+.market4-comparison p{margin:4px 0 8px;color:var(--bay-muted);font-size:12px}
+.market4-comparison-actions{display:flex;flex-wrap:wrap;gap:5px;align-content:center;justify-content:end}
+.market4-statline{display:flex;flex-wrap:wrap;gap:6px 12px;margin:0;font:12px var(--mono)}
+.market4-statline div{display:flex;gap:5px}
+.market4-statline dd{color:var(--bay-cool);margin:0}
+.market4-offers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.market4-offer{min-width:0;background:#211b29;border:1px solid var(--bay-line);display:flex;flex-direction:column}
+.market4-offer>header{display:flex;justify-content:space-between;align-items:center;padding:8px 11px;color:var(--bay-accent);font:12px var(--mono)}
+.market4-offer figure{display:grid;place-items:center;margin:0;min-height:104px;background:
+  radial-gradient(ellipse,#4a374d 0%,transparent 75%),repeating-linear-gradient(0deg,#282333 0 1px,transparent 1px 15px),#181620;
+  border-block:1px solid #544155}
+.market4-offer figure .item-art{width:81px;height:81px}
+.market4-offer :is(h4,p){margin:8px 10px 0}
+.market4-offer p{color:var(--bay-muted);font-size:12px;margin-bottom:10px}
+.market4-prices{display:flex;flex-wrap:wrap;gap:5px;margin:auto 8px 8px}
+.market4-prices .outline{flex:1 1 auto;padding:6px 7px;white-space:nowrap}
+.market4-diamond:not(:disabled){color:#abf5df;border-color:#54796f;background:#252e34}
+.market4-sold{align-self:flex-start;color:var(--bay-cool);border:1px solid #627b72;padding:5px 8px;font-size:11px;white-space:nowrap}
+.market4-offer .market4-sold{margin:auto 10px 9px}
+.market4-offer[data-sold=true] figure{filter:saturate(.65)}
+.market4-stock{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;max-height:clamp(195px,47dvh,430px);overflow:auto;padding-right:2px;overscroll-behavior:contain}
+.market4-stock article{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center;padding:9px;background:#221d2b;border:1px solid var(--bay-line)}
+.market4-stock .market4-item{grid-column:1/-1}
+.market4-stock .outline{padding:5px 7px}
+.hangar4-aircraft{display:grid;grid-template-columns:1fr;gap:6px;max-height:clamp(220px,50dvh,460px);overflow:auto;padding:9px;overscroll-behavior:contain}
+.hangar4-aircraft .mode[data-aircraft]{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;justify-items:start;align-items:center;text-align:left;padding:6px;min-height:48px}
+.hangar4-aircraft .mode[data-aircraft] .item-art{width:44px;height:44px}
+.hangar4-aircraft strong,.hangar4-aircraft small{display:block}
+.hangar4-shop{padding:8px 10px;border-top:1px solid var(--bay-line)}
+.hangar4-detail{max-height:clamp(400px,70dvh,610px);overflow:auto;overscroll-behavior:contain}
+.hangar4-canvas{padding:10px 12px 0}
+.hangar4-canvas canvas{width:100%;display:block;max-height:190px;object-fit:contain;background:#181720;border:1px solid #514257}
+.hangar4-canvas .preview-controls{display:flex}
+.hangar4-canvas .preview-controls span{font-size:12px;margin-inline-start:auto}
+.hangar4-canvas .preview-controls .item-art{width:23px;height:23px;margin-inline-start:0}
+.hangar4-detail .aircraft-spec{margin:5px 12px 8px}
+.hangar4-detail .aircraft-spec div{min-width:0}
+.hangar4-skill{display:grid;grid-template-columns:minmax(115px,.7fr) minmax(0,1fr);gap:8px;align-items:center;background:#222832;border-inline-start:2px solid var(--bay-cool);margin:0 12px;padding:8px 10px}
+.hangar4-skill strong,.hangar4-skill small{display:block}
+.hangar4-skill strong{margin-top:3px}
+.hangar4-skill p{font-size:12px;margin:0 0 4px}
+.hangar4-xp{margin:8px 12px}
+.hangar4-plane-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:0 12px 11px}
+.hangar4-plane-actions :is(.solid,.outline){padding:7px 9px}
+.hangar4-cosmetics{padding:10px 12px;border-top:1px solid var(--bay-line)}
+.hangar4-cosmetics p{margin:5px 0 7px;font-size:12px;color:var(--bay-muted)}
+.hangar4-paint{display:flex;flex-wrap:wrap;gap:7px;align-items:end}
+.hangar4-paint select{width:min(205px,100%)}
+.hangar4-paint button{padding:7px 9px}
+@media(max-width:700px){
+  .market4-warehouse,.hangar4-grid{grid-template-columns:1fr}
+  .market4-equipped,.hangar4-aircraft{max-height:165px}
+  .hangar4-aircraft{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .hangar4-detail{max-height:none;overflow:visible}
+  .market4-offers{grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr))}
+}
+@media(max-width:420px){
+  .market4-stock,.market4-comparison{display:grid;grid-template-columns:1fr}
+  .market4-table table{min-width:335px}
+  .market4-wallet strong{border:0;padding-right:0}
+  .hangar4-skill{grid-template-columns:1fr}
+}
+@media(pointer:coarse){.market4-more{min-width:42px;min-height:42px}}
+@media(prefers-reduced-motion:reduce){.market4-shell *{scroll-behavior:auto!important;transition:none!important}}

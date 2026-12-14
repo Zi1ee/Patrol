@@ -9,7 +9,7 @@ const ui=(()=>{
   };
   const fields={
     camera:['Camera','切换视角'],launch:['Missile','发射导弹'],cannon:['Cannon','机炮'],target:['Target','选择目标'],
-    roll:['Roll','滚转'],boost:['Boost','加力'],powerUp:['Throttle up','增加油门'],powerDown:['Throttle down','减少油门'],
+    roll:['Roll','滚转'],boost:['Boost','加力'],brake:['Air brake','减速'],
     radar:['Radar','切换雷达'],map:['Tactical map','战术地图'],look:['Free look','自由观察'],gear:['Landing gear','起落架'],
     left:['Left','向左'],right:['Right','向右'],up:['Climb','爬升'],down:['Dive','俯冲'],pause:['Pause','暂停'],photo:['Photo HUD toggle','隐藏／显示 HUD'],
     skill:['Aircraft skill','战机技能'],repair:['Use repair kit','使用维修组件'],upgrade1:['First field upgrade','选择强化一'],
@@ -63,13 +63,10 @@ const ui=(()=>{
     if(cfg.mode==='campaign') html+='<p class="modal-copy">'+word('Objectives set the difficulty. Earn a star to unlock the next level.','难度由关卡决定。获得一星即可解锁下一关。')+'</p>';
     return html;
   }
-  function setup(){
-    return '<div class="picker"><div class="modes" aria-label="'+word('Game mode','游戏模式')+'">'+MODES.map(mode=>
-      '<button type="button" class="mode" data-mode="'+mode+'" aria-pressed="'+(cfg.mode===mode)+'"><strong>'+esc(modeTitle(mode))+
-      '</strong><span>'+esc(word(desc[mode][2],desc[mode][3]))+'</span></button>').join('')+
-      '</div><div class="options-well">'+optionsList()+'</div></div>'+
-      nav([button('settings',word('Settings','设置')),cfg.mode==='training'?button('lessons',word('Choose lesson','选择训练'),'solid'):
-        cfg.mode==='campaign'?button('campaign',word('Choose level','选择关卡'),'solid'):
+  function modePlan(){
+    return modeDeck.rules(cfg.mode,{esc})+
+      (['free','dogfight'].includes(cfg.mode)?'<div class="options-well">'+optionsList()+'</div>':'')+
+      nav([finishButton(),cfg.mode==='campaign'?button('campaign',word('Choose level','选择关卡'),'solid'):
         cfg.mode==='survival'?button('survival-prep',word('Prepare expedition','准备夺宝'),'solid'):button('launch',word('Launch sortie','起飞'),'solid')]);
   }
   function survivalPrep(){
@@ -144,8 +141,7 @@ const ui=(()=>{
       html+='<div class="options-well">'+row(word('Language','语言'),pick('language',options.language,[['en','English'],['zh','简体中文']]))+
         row(word('Flight model','飞行模型'),pick('flight',options.flight,[['arcade',word('Arcade','街机')],['advanced',word('Advanced','进阶')]]))+
         row(word('Advanced terrain assist','进阶地形保护'),check('protect',options.protect))+
-        row(word('Touch and free-look sensitivity','触屏与自由观察灵敏度'),range('sensitivity',options.sensitivity,.4,1.8,.05))+
-        row(word('Invert touch and free-look pitch','反转触屏与自由观察俯仰'),check('inverted',options.inverted))+
+
         row(word('Fuel in Free Flight','自由飞行燃油限制'),check('fuel',options.fuel))+'</div>';
     }else if(tab==='graphics'){
       const qualityChoices=[['auto',word('Auto','自动')],...[
@@ -164,7 +160,7 @@ const ui=(()=>{
         row(word('Engine and wind','引擎和风噪'),range('engine',options.engine,0,1,.05))+
         row(word('Combat and cues','战斗及提示'),range('combat',options.combat,0,1,.05))+'</div>';
     }else{
-      html+='<p class="modal-copy">'+word('Select a binding, then press a keyboard key or a mouse button. Press Escape to cancel.','选择一项后，按键盘键或鼠标按键，支持鼠标侧键。按 Escape 取消。')+'</p><div class="key-grid">'+
+      html+='<p class="modal-copy">'+word('Select a binding, then press a keyboard key. Escape cancels. Mouse buttons are not used in flight.','选择一项后按键盘键；Esc 取消。飞行中不使用鼠标按键。')+'</p><div class="key-grid">'+
         Object.entries(fields).map(([id,label])=>'<label>'+esc(pair(label))+'<button class="bind-key" data-bind="'+id+'" type="button">'+esc(formatKey(options.keys[id]))+'</button></label>').join('')+'</div>';
     }
     return html+nav([finishButton(),...(tab==='controls'?[button('resetkeys',word('Restore defaults','恢复默认'))]:[])]);
@@ -216,10 +212,13 @@ const ui=(()=>{
   function contents(page){
     if(page==='account') return account.contents({word,esc,button,nav,finishButton});
     if(page==='hangar') return hangar.contents({word,esc,button,nav,finishButton});
+    if(page==='account-warehouse'||page==='shop')return market4.contents(page,{word,esc,button,nav,finishButton});
+    if(['coins','diamonds','mailbox'].includes(page))return pilotHub.contents(page,{word,esc,button,nav,finishButton});
     if(page==='perspective') return [word('Starting view','起飞视角'),
       '<div class="start-views">'+[word('Overhead','俯视'),word('Chase','追尾'),word('Cockpit','驾驶舱')].map((title,i)=>
         '<button type="button" class="outline" data-start-view="'+i+'">'+title+'</button>').join('')+'</div>'+nav([finishButton()])];
-    if(page==='setup') return [word('Choose a sortie','选择飞行模式'),setup()];
+    if(page==='setup') return [word('Choose a sortie','选择飞行模式'),modeDeck.deck({word,esc,button,nav,finishButton})];
+    if(page==='mode-rules')return [word('Sortie briefing','模式规则'),modePlan()];
     if(page==='lessons') return [word('Flight academy','飞行学院'),lessonList()];
     if(page==='campaign') return [word('Chapter map','章节地图'),campaignMap()];
     if(page==='survival-prep') return [word('Expedition preparation','生存出击准备'),survivalPrep()];
@@ -231,8 +230,8 @@ const ui=(()=>{
       '<div class="trophy"><strong>'+esc(pair(name))+'</strong><span class="'+(stats.achievements.includes(k)?'earned':'')+'">'+
       (stats.achievements.includes(k)?word('Earned','已解锁'):word('Locked','未解锁'))+'</span></div>').join('')+nav([finishButton()])];
     if(page==='controls') return [word('Flight guide','游戏指南'),
-      '<p class="modal-copy">'+word('Use the flight keys below to steer. Hold Free look and move your mouse to look around. Press Escape to pause and release the flight pointer. On touch screens, drag to steer and use the on-screen combat buttons.','用下方的飞行键控制飞机。按住自由观察键并移动鼠标可调整视角。按 Esc 暂停并释放鼠标。触屏设备可拖动转向，并用屏幕按钮操作武器。')+'</p>'+
-      '<details class="guide-item" open><summary>'+word('Cannon and missiles','机炮和导弹')+'</summary><p>'+word('Bring a target into the firing brackets. Green brackets mean cannon rounds hit while the target stays in range and clear of terrain. For missiles, select a target and wait for its separate lock meter before launching.','让目标进入机炮辅助框。绿框亮起且目标在射程内、未被地形遮挡时，机炮开火可直接命中。导弹需要先选定目标，再等独立的锁定条填满。')+'</p></details>'+
+      '<p class="modal-copy">'+word('Fly with the keyboard. Hold Free look for a side view. Escape pauses; menus and dialogs still support mouse input.','飞行使用键盘。按住自由观察键查看侧面，Esc 打开暂停菜单。菜单和弹窗仍可用鼠标操作。')+'</p>'+
+      '<details class="guide-item" open><summary>'+word('Flight actions','对局操作')+'</summary><p>'+word('J and U are the default cannon and missile commands. In Survival, K uses an available star seeker. All listed flight keys can be changed in Settings.','J 和 U 分别是默认机炮和导弹按键，生存模式下 K 使用追踪弹。飞行键位可以在设置中更改。')+'</p></details>'+
       '<details class="guide-item"><summary>'+word('Instruments and resupply','仪表与补给')+'</summary><p>'+word('Track hull, cannon, missiles and fuel on the left. The radar shows nearby traffic. Fly low over a marked airfield with boost off to repair and resupply in practice modes.','左侧查看机体、机炮、导弹和燃油。雷达显示附近飞机。练习模式中可关闭加力并低空飞越标记机场来维修和补给。')+'</p></details>'+
       '<details class="guide-item"><summary>'+word('Hangar and upgrades','战机与成长')+'</summary><p>'+word('Earn coins and parts from first clears and extra objectives. A perfect score and chapter clears earn diamonds. Plane XP discounts upgrades. Equipping two or four matching modules activates bonuses. Paint is cosmetic.','首次通关、领取成就与任务奖励可得金币和零件。首次三星与完成章节可得钻石。战机经验降低升级金币成本，同系列装备凑齐两件或四件可激活羁绊。涂装只影响外观。')+'</p></details>'+
       '<details class="guide-item"><summary>'+word('Recipe index','合成图鉴')+'</summary><p>'+word('Each hangar recipe consumes two unequipped components, 220 coins and four parts. Select a component in the paused warehouse to see matching recipes and craft at no charge.','机库合成需要两件未装备、未锁定的组件、220 金币和 4 零件。生存局内请暂停打开仓库，选择组件查看配方，消耗两件材料即可免费合成。')+'</p>'+
@@ -255,14 +254,20 @@ const ui=(()=>{
   }
   const history=[];
   function drawDialog(focus){
-    const el=dialog(),[title,body]=contents(view);
+    const el=dialog();
+    if(el.dataset.view===view){
+      if(view==='hangar')hangar.beforeDraw();
+      if(view==='account-warehouse'||view==='shop')market4.beforeDraw(view);
+    }
+    const [title,body]=contents(view);
     el.dataset.view=view;
-    el.classList.toggle('narrow',!['setup','settings','map','controls','lessons','campaign','hangar','survival-prep','achievements','warehouse'].includes(view));
-    el.innerHTML='<header class="dialog-head"><div><small>PATROL 3.0</small><h2 id="dialog-title">'+esc(title)+'</h2></div>'+
+    el.classList.toggle('narrow',!['setup','mode-rules','settings','map','controls','lessons','campaign','hangar','survival-prep','achievements','warehouse','account-warehouse','shop','mailbox','coins','diamonds'].includes(view));
+    el.innerHTML='<header class="dialog-head"><div><small>PATROL 4.0</small><h2 id="dialog-title">'+esc(title)+'</h2></div>'+
       (view==='result'||view==='account'&&account.locked?'':'<button type="button" class="close" aria-label="'+word('Close','关闭')+'" data-cmd="back">×</button>')+'</header><div class="dialog-body">'+body+'</div>';
     if(view==='settings') desktopUpdates.paint();
     if(view==='map') game.renderRadar($('#tactical-map'),true);
-    if(view==='hangar') hangar.drawPreview();
+    if(view==='hangar')hangar.afterDraw();
+    if(view==='account-warehouse'||view==='shop')market4.afterDraw(view);
     const node=focus&&el.querySelector(focus);
     if(node) node.focus({preventScroll:true});
   }
@@ -280,8 +285,9 @@ const ui=(()=>{
     view=page;rebinding='';
     drawDialog();
     if(!dialog().open) dialog().showModal();
+    if(page==='mailbox')pilotHub.open();
     if(page==='lessons') dialog().querySelector('[data-lesson][aria-pressed=true]')?.scrollIntoView({block:'nearest'});
-    const first=dialog().querySelector(view==='setup'?'[aria-pressed=true]':view==='pause'?'[data-cmd=resume]':'button');
+    const first=dialog().querySelector(view==='setup'?'.mode-card':view==='pause'?'[data-cmd=resume]':'button');
     first?.focus({preventScroll:true});
   }
   function close(){
@@ -295,7 +301,7 @@ const ui=(()=>{
     if(view==='result') return;
     if(view==='account'&&account.locked) return;
     const parent=history.pop();
-    if(parent){view=parent;drawDialog();dialog().querySelector('button')?.focus();return;}
+    if(parent){view=parent;drawDialog();dialog().querySelector(view==='setup'?'.mode-card':'button')?.focus({preventScroll:true});return;}
     if(game.phase==='paused'){
       if(view==='pause') game.togglePause(gesture);
       else open('pause');
@@ -304,7 +310,7 @@ const ui=(()=>{
   function rebind(e,code){
     if(!rebinding) return false;
     e.preventDefault();e.stopPropagation();
-    if(!code||code==='Unidentified'||e.repeat) return true;
+    if(!keyboardCode(code)||e.repeat)return true;
     const action=rebinding;
     rebinding='';
     if(code!=='Escape'){
@@ -330,11 +336,8 @@ const ui=(()=>{
     desktopUpdates.paintBadge();
     game.refreshAudio();
     const captions=[['Overhead','俯视'],['Chase','追尾'],['Cockpit','驾驶舱']];
-    all('button[data-camera]').forEach((b,i)=>{b.textContent=pair(captions[i]);});
-    all('#touch [data-action]').forEach(b=>{
-      const names={roll:['ROLL','滚转'],boost:['BOOST','加力'],target:['LOCK','锁定'],fire:['FIRE','发射'],cannon:['GUN','机炮']};
-      b.textContent=pair(names[b.dataset.action]);
-    });
+    all('button[data-camera]').forEach((b,i)=>{b.textContent=pair(captions[i]);b.disabled=game.playing;});
+    all('#sortie-tools button,#compact-avionics').forEach(b=>{b.disabled=game.playing;});
 
     for(const hint of all('.keys [data-control]')){
       const action=hint.dataset.control,flight=action==='flight';
@@ -343,7 +346,7 @@ const ui=(()=>{
       hint.querySelector('i').textContent=flight?word('Fly','飞行'):pair(fields[action]);
     }
     $('.brand small').textContent=word('LAKE DISTRICT','湖区');
-    $('.eyebrow').textContent=word('Arcade flight  /  3.0','街机飞行  /  3.0');
+    $('.eyebrow').textContent=word('Arcade flight  /  4.0','街机飞行  /  4.0');
     $('.launch h2').textContent=word('GOLDEN HOUR','黄金时刻');
     $('.launch .desc').textContent=word('Fly the lakes. Train, intercept, or survive the next wave.','飞越秋日湖区。训练、拦截，或在来袭的战机中生存。');
     $('.rack label').textContent=word('MISSILES','导弹');
@@ -421,7 +424,7 @@ const ui=(()=>{
           $('#lesson-keys').dataset.keys=hints;
           shownLesson=r.training;
           $('#lesson-keys').innerHTML=hints;
-          $('#lesson-touch').innerHTML=step.actions.map(action=>'<button type="button" data-lesson-input="'+action+'">'+esc(pair(fields[action]))+'</button>').join('');
+
         }
       }else shownLesson=-1;
       const cargo=$('#survival-cargo');cargo.hidden=!r.expedition;
@@ -451,22 +454,15 @@ const ui=(()=>{
       '<span>GUN</span><strong id="ammo-num">260</strong><span>MSL</span><strong id="reserve-num">16</strong>'+
       '<span>FUEL</span><strong id="fuel-num">100%</strong><span>KILLS</span><strong id="kills-num">0</strong>'+
       '<span class="small-hide">THROTTLE</span><strong class="small-hide" id="throttle-num">50%</strong>'+
-      '</div><div id="skill-display"></div></section><section id="mission-info"><strong id="objective-name"></strong><span id="objective-value"></span><div id="lesson-hud" hidden><div id="lesson-keys"></div><progress id="lesson-meter" max="1" aria-label="Lesson progress"></progress><div id="lesson-touch"></div><span data-save-state="compact" role="status"></span></div><div id="exit-progress" hidden><span></span><progress max="1" value="0" aria-label="EXIT"></progress></div><div id="survival-cargo" hidden></div></section>'+
+      '</div><div id="skill-display"></div></section><section id="mission-info"><strong id="objective-name"></strong><span id="objective-value"></span><div id="lesson-hud" hidden><div id="lesson-keys"></div><progress id="lesson-meter" max="1" aria-label="Lesson progress"></progress><span data-save-state="compact" role="status"></span></div><div id="exit-progress" hidden><span></span><progress max="1" value="0" aria-label="EXIT"></progress></div><div id="survival-cargo" hidden></div></section>'+
       '<section id="air-target" hidden><strong id="target-title"></strong><span id="target-range"></span><span id="target-weapons"></span><div class="lock-track"><i id="lock-bar"></i></div></section>'+
       '<div id="combat-note" hidden></div><pre id="flight-debug" hidden></pre>'+
       '<figure id="radar-module"><canvas id="contact-scope" width="117" height="108" aria-label="Combat radar"></canvas><pre id="engine-scope" hidden></pre><figcaption><span>RADAR</span><span>0.8 KM</span></figcaption></figure></div>');
-    homeMenu.bind();
+    homeMenu.bind();pilotDialogs.bind();
     document.body.insertAdjacentHTML('beforeend','<dialog id="patrol-dialog" aria-labelledby="dialog-title"></dialog>');
     dialog().addEventListener('cancel',e=>{e.preventDefault();back(e);});
+    dialog().addEventListener('keydown',modeDeck.key);
     desktopUpdates.bind();
-    $('#lesson-touch').addEventListener('pointerdown',e=>{
-      const button=e.target.closest('[data-lesson-input]');
-      if(!button||!game.playing) return;
-      const action=button.dataset.lessonInput;
-      button.setPointerCapture(e.pointerId);
-      button.addEventListener('lostpointercapture',()=>game.release(action),{once:true});
-      game.perform(action);
-    });
     document.addEventListener('input',e=>{if(e.target.type==='range') changeOpt(e);});
     document.addEventListener('change',e=>{
       const name=e.target.dataset.cfg;
@@ -488,15 +484,20 @@ const ui=(()=>{
       if(view==='settings'&&desktopUpdates.busy())return;
       if(view==='achievements'&&(b.dataset.goals||b.dataset.claim)){account.rewardClick(b);return;}
       if(view==='warehouse'&&warehouse.click(b,drawDialog))return;
-      if(view==='hangar'&&(b.dataset.hangar||b.dataset.aircraft||b.dataset.preview||b.dataset.compare||b.dataset.order)){hangar.click(b);return;}
+      if(view==='hangar'&&b.dataset.hangar4!==undefined){hangar.click(b);return;}
+      if((view==='shop'||view==='account-warehouse')&&b.dataset.market4!==undefined){market4.click(b,view);return;}
+      if(view==='mailbox'&&b.dataset.mailId){pilotHub.message(b.dataset.mailId);return;}
       if(b.dataset.chapter!==undefined){chapterIndex=Number(b.dataset.chapter);levelIndex=chapterIndex*5+1;drawDialog('[data-chapter="'+chapterIndex+'"]');return;}
       if(b.dataset.level!==undefined){levelIndex=Number(b.dataset.level);drawDialog('[data-level="'+levelIndex+'"]');return;}
       if(b.dataset.lesson!==undefined){lessonIndex=Number(b.dataset.lesson);drawDialog('[data-lesson="'+lessonIndex+'"]');return;}
-      if(b.dataset.mode){cfg.mode=b.dataset.mode;drawDialog('[data-mode="'+cfg.mode+'"]');return;}
+      if(view==='setup'&&b.dataset.modeStep!==undefined){modeDeck.move(Number(b.dataset.modeStep));return;}
+      if(view==='setup'&&b.dataset.openMode){
+        cfg.mode=b.dataset.openMode;modeDeck.select(cfg.mode);open('mode-rules');return;
+      }
       if(b.dataset.tab){tab=b.dataset.tab;drawDialog('[data-tab="'+tab+'"]');return;}
       if(b.dataset.bind){
         rebinding=b.dataset.bind;
-        all('.bind-key').forEach(n=>{n.classList.toggle('listening',n===b);n.textContent=n===b?word('Press key or button','按键盘或鼠标键'):formatKey(options.keys[n.dataset.bind]);});
+        all('.bind-key').forEach(n=>{n.classList.toggle('listening',n===b);n.textContent=n===b?word('Press a key','按键盘键'):formatKey(options.keys[n.dataset.bind]);});
         return;
       }
       if(b.dataset.startView!==undefined){game.openSetup(Number(b.dataset.startView));return;}
@@ -512,7 +513,12 @@ const ui=(()=>{
       if(account.command(action)) return;
       if(!b.closest('#brief-nav'))game.playCue('select');
       if(action==='achievements'&&account.profile) account.loadGoals().then(()=>{if(view==='achievements') drawDialog();}).catch(()=>{});
-      if(['settings','controls','stats','achievements','map','lessons','campaign','hangar','survival-prep','perspective'].includes(action)){open(action);return;}
+      if(action==='mail-retry'){pilotHub.load();return;}
+      if(['coins','diamonds','mailbox'].includes(action)){
+        if(account.profile&&game.phase==='menu')open(action);
+        return;
+      }
+      if(['settings','controls','stats','achievements','map','lessons','campaign','hangar','survival-prep','perspective','shop','account-warehouse'].includes(action)){open(action);return;}
       if(action==='level-launch'){
         if(account.online){account.launchCampaign(levelIndex,e);return;}
         if(campaign.unlocked(levelIndex,campaign.personal())) game.startRound({mode:'campaign',level:levelIndex},e);

@@ -8,7 +8,7 @@ const {promisify}=require('node:util'),{Readable}=require('node:stream'),{pipeli
 const repo='https://github.com/Zi1ee/Patrol/releases';
 const feed='https://api.github.com/repos/Zi1ee/Patrol/releases?per_page=100';
 const buildId='io.github.zi1ee.patrol3';
-const versionPattern=/^3\.\d+\.\d+(?:-preview\.[1-9]\d*)?$/;
+const versionPattern=/^[34]\.\d+\.\d+(?:-preview\.[1-9]\d*)?$/;
 const valid=v=>typeof v==='string'&&versionPattern.test(v)&&semver.valid(v)===v&&
   semver.parse(v).prerelease.every(x=>x==='preview'||Number.isSafeInteger(x));
 const releasePage=v=>valid(v)?repo+'/tag/v'+v:repo;
@@ -38,7 +38,7 @@ function choose(releases,current){
   for(const r of releases){
     if(r?.draft!==false||r.prerelease!==preview||!r.published_at||typeof r.tag_name!=='string'||!r.tag_name.startsWith('v'))continue;
     const v=r.tag_name.substring(1);
-    if(!valid(v)||preview!==v.includes('-')||!semver.gt(v,best?.version||current))continue;
+    if(!valid(v)||semver.major(v)!==semver.major(current)||preview!==v.includes('-')||!semver.gt(v,best?.version||current))continue;
     best={version:v,target:assetTarget(r,v)};
   }
   return best;

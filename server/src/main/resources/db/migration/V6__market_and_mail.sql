@@ -1,0 +1,3 @@
+ALTER TABLE player_account ADD COLUMN daily_shop VARCHAR(2048) NOT NULL DEFAULT '{}';
+ALTER TABLE player_account ADD COLUMN level_mail BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE player_account ADD COLUMN read_mail BIGINT NOT NULL DEFAULT 0;

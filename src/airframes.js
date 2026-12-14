@@ -49,9 +49,36 @@ const playerAirframes=(()=>{
       tips:[[2.98,1.66,-.76,.42],[3.35,3.44,-.76,.54],[5.08,3.44,-.76,.54],[5.22,1.19,-.76,.25]]
     }
   };
-  const cache=new Map();
-  function make(id,skin){
-    const {width:w,nose,wing,tail,tips,crest}=forms[id],paint=itemArt.aircraftPaint(id);
+  // Original drawing plates only: no flight parameters.
+  Object.assign(forms,{
+    kestrel:{width:.68,nose:5.75,crest:[2.09,1.64,-3.17,-4.29],
+      wing:[[.44,2.2,-1.52,.15],[1.52,1.03,-1.69,.15],[2.9,.45,-2.61,.24],[4.15,2.47,-1.14,.56],[5.63,3.34,2.30,1.04],[6.46,-.77,-2.92,.39]],
+      tail:[[.6,-2.23,-4.11,.09],[2.43,-2.62,-4.03,.24],[3.12,-4.19,-4.81,.48]]},
+    manta:{width:1.27,nose:4.48,crest:[2.12,.8,-2.68,-3.84],
+      wing:[[.64,2.31,-2.78,.10],[2.65,2.97,-2.72,.19],[4.8,2.27,-2.91,.14],[6.10,1.16,-2.38,-.12],[7.1,-.23,-1.98,-.5]],
+      tail:[[.84,-2.48,-4.01,.10],[2.57,-2.73,-3.32,.14],[3.33,-3.86,-4.04,.2]]},
+    aurora:{width:.91,nose:6,crest:[1.84,2.13,-2.89,-4.26],
+      wing:[[.53,1.7,-1.56,.18],[1.64,1.24,-1.94,.21],[3.38,.68,-2.56,.34],[4.25,2.79,-1.27,.77],[5.28,2.55,-2.21,.71],[6.0,-1.23,-2.27,.63],[6.51,-2.96,-3.12,.49]],
+      tail:[[.65,-1.74,-4.0,.07],[2.17,-2.24,-4.32,.11],[3.49,-3.9,-4.59,.52]],
+      tips:[[2.7,2.43,1.02,.31],[3.47,3.12,1.19,.37],[4.15,3.89,1.96,.49]]}
+  });
+  const cache=new Map(),enemyCache=new Map();
+  const silhouettes=['guardian','phantom','viper','kestrel','manta','aurora'];
+  const opposition=[
+    {body:[.61,.26,.27],accent:[.98,.71,.34]}, {body:[.40,.25,.48],accent:[.98,.62,.72]},
+    {body:[.46,.32,.25],accent:[1,.54,.31]}, {body:[.46,.48,.57],accent:[.98,.51,.38]},
+    {body:[.57,.41,.31],accent:[1,.80,.37]}, {body:[.48,.20,.35],accent:[.95,.68,.65]}
+  ];
+  const hash32=n=>{n=Math.imul(n^(n>>>16),0x7feb352d);n=Math.imul(n^(n>>>15),0x846ca68b);return (n^(n>>>16))>>>0;};
+  function enemy(actorId,seed=0){
+    const h=hash32(Math.imul((Number(actorId)||0)>>>0,0x9e3779b9)^((Number(seed)||0)>>>0)^0xa513cc47);
+    const form=silhouettes[(h&0xffff)%silhouettes.length],color=(h>>>16)%opposition.length;
+    const key=form+':'+color;
+    if(!enemyCache.has(key))enemyCache.set(key,make(form,'default',opposition[color]));
+    return enemyCache.get(key);
+  }
+  function make(id,skin,override){
+    const {width:w,nose,wing,tail,tips,crest}=forms[id],paint=override||itemArt.aircraftPaint(id);
     const tint=loadout.skins[skin]||null;
     const body=tint?tint[0]:paint.body,accent=tint?mul(tint[1],.74):paint.accent;
     const mid=mul(body,.72),shadow=mul(body,.46),light=mixV(body,[1,1,.97],.32);
@@ -115,5 +142,5 @@ const playerAirframes=(()=>{
     if(!cache.has(key))cache.set(key,make(id,paint));
     return cache.get(key);
   }
-  return {current};
+  return {current,enemy};
 })();

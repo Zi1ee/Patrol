@@ -4,7 +4,7 @@ const game=(()=>{
   const tuning={power:1,turn:1,accel:1,cruise:38,protect:true,response:2.8,roll:3.7,stall:0,gain:.037};
   const intro=Object.freeze({p:[484,59,844],yaw:.035,pitch:.012,speed:38,bank:0,roll:0,load:1,climbRate:0,rollRemaining:0,rollDir:1,clearance:59,low:false,boost:false});
   const events=new EventTarget();
-  const api={phase:'menu',run:null,actors:active,shots,wrecks,events,pointerGun:false,touchOrigin:null,looking:false,sites:[],goals:[]};
+  const api={phase:'menu',run:null,actors:active,shots,wrecks,events,looking:false,sites:[],goals:[]};
   let serial=0, actorId=0, rng=0x70617472, visibility=0, menuCam=1, lookX=0, lookY=0, mutedTick=0;
   let qualityProfile=null, qualityCooldown=0, lowRateTime=0, highRateTime=0;
   Object.defineProperty(api,'playing',{get:()=>api.phase==='playing'});
@@ -29,12 +29,11 @@ const game=(()=>{
   }
   function clearInput(){
     resetExit();
-    input.touchBoost=false;input.touchId=null;input.keys.clear();
+    input.keys.clear();
     input.x=input.y=input.axisX=input.axisY=0;input.u=input.v=.5;
-    api.pointerGun=false;api.touchOrigin=null;api.looking=false;
+    api.looking=false;
     lookX=lookY=0;
     if(api.run) api.run.pendingCommands=0;
-    all('#touch button').forEach(b=>b.classList.remove('active'));
   }
   function clearRound(){
     clearInput();
@@ -59,7 +58,6 @@ const game=(()=>{
     if(api.run?.time>0) saveRun();
     clearRound();
     api.phase='menu';started=false;if(lakeField) setField(lakeField);
-    releasePointer();
     skybox.classList.remove('live','paused','ended');
     selectCamera(1);blendTime=1;
     ui.close();ui.refresh();
@@ -81,7 +79,6 @@ const game=(()=>{
     options.difficulty=difficulty; store.set('options',options);
     if(!options.muted && !sound) toggleSound(true);
     api.phase='loading'; ui.close();ui.refresh();
-    capturePointer(gesture);
     const region=mode==='survival'?'basin':mode==='free'?config.region||'lake':'lake';
     loadField(region,seed).then(()=>requestAnimationFrame(()=>{
       if(api.phase!=='loading') return;
@@ -131,12 +128,11 @@ const game=(()=>{
   function togglePause(gesture){
     if(api.phase==='playing'){
       tutorial.action(api.run,'pause');
-      api.phase='paused';releasePointer();clearInput();skybox.classList.add('paused');
+      api.phase='paused';clearInput();skybox.classList.add('paused');
       ui.open('pause');ui.refresh();refreshAudio();
     }else if(api.phase==='paused'){
       api.phase='playing';skybox.classList.remove('paused');
       ui.close();ui.refresh();refreshAudio();
-      capturePointer(gesture);
     }
   }
   function finish(won,reason){
@@ -152,7 +148,7 @@ const game=(()=>{
     }
     if(won&&!run.config.demo) stats.wins++;
     saveRun();
-    api.phase='end';releasePointer();clearInput();skybox.classList.add('ended');skybox.classList.remove('paused');
+    api.phase='end';clearInput();skybox.classList.add('ended');skybox.classList.remove('paused');
     playCue(won?'victory':'failure');
     ui.open('result');ui.refresh();emit('result',run.finish);
     if(run.config.formal&&run.config.ticket) account.settleCampaign(run);
@@ -197,9 +193,13 @@ const game=(()=>{
   function createActor(team,p,params={}){
     const r=api.run, count=active.filter(a=>a.alive&&a.team===team).length;
     const id=++actorId;
-    const title=params.title||(team==='friend'?'WING ':'BOGEY ')+String(count+1).padStart(2,'0');
-    const hp=params.hp||(team==='friend'?88:100*r.profile.hp);
-    const a={id,team,title,p:[...p],home:[...p],yaw:params.yaw??Math.PI+.08,bank:0,pitch:0,
+    const ranked=team==='enemy'&&!params.dummy;
+    const campaignLevel=ranked&&r.config.mode==='campaign'?survival.enemyLevel(r.time,r.campaign?.data?.id||Number(r.config.level)||1):1;
+    const level=ranked?params.level??campaignLevel:1;
+    const label=params.title||(team==='friend'?'WING ':'BOGEY ')+String(count+1).padStart(2,'0');
+    const title=ranked?label+' · Lv.'+level:label;
+    const hp=(params.hp||(team==='friend'?88:100*r.profile.hp))*survival.enemyDurability(campaignLevel);
+    const a={id,team,title,level,p:[...p],home:[...p],yaw:params.yaw??Math.PI+.08,bank:0,pitch:0,
       speed:params.drone?31:38,hp,maxHp:hp,radius:4.4,alive:true,state:'PATROL',stateAge:0,recheck:0,
       nextShield:params.threat>=3?r.time+4:Infinity,shield:0,ground:false,patrol:id*.42,contact:null,gunAt:.8+random(),hitFlash:0,damageClock:0,
       drone:!!params.drone,escort:!!params.escort,raid:!!params.raid,pose:params.pose||null,params};
@@ -576,7 +576,7 @@ const game=(()=>{
   function destroy(a,byPlayer){
     const r=api.run;
     a.alive=false;a.hp=0;changedState(a,'DESTROYED');burst(a.p,1.15);
-    if(!a.ground) wrecks.push({p:[...a.p],age:0,team:a.team,yaw:a.yaw,pitch:a.pitch,bank:a.bank,
+    if(!a.ground) wrecks.push({id:a.id,p:[...a.p],age:0,team:a.team,yaw:a.yaw,pitch:a.pitch,bank:a.bank,
       v:mul(frameAxes(a.yaw,a.pitch,0).f,a.speed*.76)});
     if(byPlayer && a.team==='enemy' && !a.ground){
       r.kills++;r.score+=120;
@@ -655,11 +655,21 @@ const game=(()=>{
       clearInput();
       if(action) startInput(action,options.keys[action]);
     },dt);
-    if(r.config.demo&&api.looking) lookX=Math.sin(r.time*2.3)*.89;
+    if(api.looking) lookX=mix(lookX,.86,Math.min(1,dt*6));
+    // Global arcade challenge modifier only; trajectories, navigation and targeting are unchanged.
+    const mode=r.config.mode;
+    if(mode==='survival'||mode==='campaign'){
+      const pressure=survival.enemyLevel(r.time,mode==='campaign'?Math.max(1,Number(r.config.level)||1):0);
+      if(pressure!==r.pressureLevel){
+        r.pressureLevel=pressure;
+        const base=DIFFICULTY[r.config.difficulty];
+        r.profile={...base,damage:base.damage*survival.enemyPressure(pressure)};
+      }
+    }
     ship.gunAt=Math.max(0,ship.gunAt-dt);ship.bumpAt=Math.max(0,(ship.bumpAt||0)-dt);
     input.axisX=Number(pressed('right'))-Number(pressed('left'));
     input.axisY=Number(pressed('up'))-Number(pressed('down'));
-    ship.throttle=clamp(ship.throttle+(Number(pressed('powerUp'))-Number(pressed('powerDown')))*dt*.42,0,1);
+    ship.throttle=mix(ship.throttle,pressed('brake')?.20:.50,Math.min(1,dt*5));
     ship.gear=mix(ship.gear,ship.gearDown?1:0,Math.min(1,dt*4.8));r.oldPosition=ship.p;
   }
   function afterStep(dt){
@@ -682,7 +692,7 @@ const game=(()=>{
       return;
     }
     resources(dt);updateLock(dt);updateGunLock(dt);
-    if(!r.config.formal&&api.pointerGun||pressed('cannon')) playerGun();
+    if(pressed('cannon')) playerGun();
     for(const a of active) if(a.alive){
       updateActor(a,dt);
       if(ship.bumpAt===0 && distance(a.p,ship.p)<4.6){
@@ -727,37 +737,6 @@ const game=(()=>{
     tuning.response=adv?1.6:2.8;tuning.roll=adv?2.05:3.7;
     tuning.stall=adv&&ship.speed<29?-(29-ship.speed)*.027:0;tuning.gain=adv?.059:.037;
     return tuning;
-  }
-  function capturePointer(gesture){
-    if(!gesture?.isTrusted||gesture.pointerType==='touch'||gesture.sourceCapabilities?.firesTouchEvents||
-       !matchMedia('(any-pointer:fine)').matches||document.pointerLockElement) return;
-    try{skybox.requestPointerLock?.()?.catch(()=>{});}catch{}
-  }
-  function releasePointer(){
-    if(document.pointerLockElement===skybox) document.exitPointerLock();
-  }
-  function movePointer(e,touch=false){
-    const rect=skybox.getBoundingClientRect();
-    const pitchSensitivity=options.sensitivity*(options.inverted?-1:1);
-    if(!touch&&document.pointerLockElement===skybox){
-      lookX=clamp(lookX+e.movementX*2.12/rect.width*options.sensitivity,-1,1);
-      lookY=clamp(lookY+e.movementY*2.16/rect.height*pitchSensitivity,-1,1);
-      if(api.run?.practice&&Math.hypot(lookX,lookY)>.14) api.run.practice.looked=true;
-      return;
-    }
-    const u=clamp((e.clientX-rect.left)/rect.width,0,1),v=clamp((e.clientY-rect.top)/rect.height,0,1);
-    const relative=touch&&api.touchOrigin&&cameraMode!==0, radius=Math.min(rect.width,rect.height)*.24;
-    const dx=relative?(e.clientX-api.touchOrigin[0])/radius:(u-.5)*2.12;
-    const dy=relative?(e.clientY-api.touchOrigin[1])/radius:(v-.5)*2.16;
-    if(!touch){
-      lookX=clamp(dx*options.sensitivity,-1,1);
-      lookY=clamp(dy*pitchSensitivity,-1,1);
-      if(api.run?.practice&&Math.hypot(lookX,lookY)>.14) api.run.practice.looked=true;
-      return;
-    }
-    input.u=u;input.v=v;
-    const curve=x=>Math.sign(x)*Math.pow(clamp((Math.abs(x)-.045)/.955,0,1),1.17);
-    input.x=curve(dx*options.sensitivity);input.y=curve(dy*pitchSensitivity);
   }
   const actionFor=code=>Object.keys(options.keys).find(action=>options.keys[action]===code);
   function applyCommand(action){
@@ -812,14 +791,8 @@ const game=(()=>{
   }
   function bindControls(){
     const interactive=e=>e.target instanceof Element&&e.target.closest('button, input, select, textarea');
-    const onFlight=e=>api.playing&&e.target instanceof Node&&skybox.contains(e.target)&&!interactive(e);
-    const claimedMouse=new Set();
-    let pointerWasLocked=false, automaticPauseAt=-Infinity;
-    const claim=e=>{
-      claimedMouse.add(e.button);
-      e.preventDefault();e.stopPropagation();
-    };
     window.addEventListener('keydown',e=>{
+      if(typeof pilotDialogs!=='undefined'&&pilotDialogs.active())return;
       if(ui.rebind(e,e.code)) return;
       const action=actionFor(e.code);
       if(action==='craft'&&api.phase==='paused'&&fieldBay.enabled(api.run)&&['pause','warehouse'].includes(ui.view)){
@@ -827,7 +800,7 @@ const game=(()=>{
       }
       if(action==='pause'&&(api.playing||api.phase==='paused'&&ui.view==='pause')){
         e.preventDefault();
-        if(!e.repeat && (api.playing||e.code!=='Escape'||performance.now()-automaticPauseAt>230)) startInput(action,e.code,e);
+        if(!e.repeat) startInput(action,e.code,e);
         return;
       }
       if(!api.playing){
@@ -842,49 +815,10 @@ const game=(()=>{
       if(!e.repeat) startInput(action,e.code);
     },true);
     window.addEventListener('keyup',e=>releaseInput(e.code),true);
-    window.addEventListener('mousedown',e=>{
-      if(e.sourceCapabilities?.firesTouchEvents) return;
-      const code=MOUSE_CODES[e.button];
-      if(!code) return;
-      claimedMouse.delete(e.button);
-      if(ui.rebind(e,code)){claimedMouse.add(e.button);return;}
-      const action=actionFor(code);
-      const resume=action==='pause'&&api.phase==='paused'&&ui.view==='pause'&&(e.button!==0||!interactive(e));
-      if(!resume&&!onFlight(e)) return;
-      if(action||e.button>=3) claim(e);
-      if(!resume&&action!=='pause'&&action!=='map'&&e.button===0) capturePointer(e);
-      if(action) startInput(action,code,e);
-    },true);
-    window.addEventListener('mouseup',e=>{
-      if(e.sourceCapabilities?.firesTouchEvents) return;
-      releaseInput(MOUSE_CODES[e.button]);
-      if(claimedMouse.has(e.button)) claim(e);
-    },true);
-    window.addEventListener('auxclick',e=>{
-      if(claimedMouse.has(e.button)||onFlight(e)&&e.button>=3) claim(e);
-    },true);
-    window.addEventListener('click',e=>{
-      if(e.detail!==0&&!e.sourceCapabilities?.firesTouchEvents&&claimedMouse.has(e.button)) claim(e);
-    },true);
     window.addEventListener('contextmenu',e=>{
-      if(claimedMouse.has(e.button)||onFlight(e)) e.preventDefault();
+      if(api.playing&&!ui.view&&skybox.contains(e.target))e.preventDefault();
     },true);
-    skybox.addEventListener('mousemove',e=>{
-      if(api.looking&&onFlight(e)) movePointer(e);
-    });
-    document.addEventListener('pointerlockchange',()=>{
-      const locked=document.pointerLockElement===skybox;
-      if(locked&&!api.playing&&api.phase!=='loading') releasePointer();
-      if(!locked&&pointerWasLocked&&api.playing){
-        automaticPauseAt=performance.now();
-        togglePause();
-      }
-      pointerWasLocked=locked;
-    });
-    window.addEventListener('blur',()=>{
-      claimedMouse.clear();clearInput();
-      if(api.playing&&document.pointerLockElement===skybox) togglePause();
-    });
+    window.addEventListener('blur',()=>{clearInput();if(api.playing)togglePause();});
     document.addEventListener('visibilitychange',()=>{if(document.hidden){clearInput();if(api.playing)togglePause();}});
     window.addEventListener('pagehide',()=>{if(api.run?.time>0)saveRun();});
   }
@@ -962,7 +896,6 @@ const game=(()=>{
   function graphicsLost(){
     if(api.run) saveRun();
     api.phase='menu';started=false;
-    releasePointer();
     skybox.classList.remove('live','paused','ended');ui.close();ui.refresh();clearRound();
   }
   function actorMesh(a){
@@ -970,8 +903,9 @@ const game=(()=>{
     if(depth< -9||dot(d,d)>475**2||Math.abs(dot(d,camera.r))>15+depth*world.width/world.height/camera.focal) return 0;
     const axes=frameAxes(a.yaw,a.pitch,a.bank);
     const color=a.team==='enemy'?[1.11,.71,.63]:a.team==='friend'?[.72,1.05,1.14]:[.59,.55,.60];
-    for(const {color:base,points} of hull){
-      const tint=a.hitFlash>0?[1,.74,.57]:base.map((x,i)=>Math.min(1,x*color[i]+(i===0?.022:0)));
+    const enemyMesh=a.team==='enemy'&&!a.ground?playerAirframes.enemy?.(a.id,api.run?.seed??0)?.mesh:null;
+    for(const {color:base,points} of (enemyMesh||hull)){
+      const tint=a.hitFlash>0?[1,.74,.57]:enemyMesh?base:base.map((x,i)=>Math.min(1,x*color[i]+(i===0?.022:0)));
       tri(...points.map(p=>localToWorld(axes,a.p,p)),tint);
     }
     if(a.alive) for(const side of [-1,1]){
@@ -1103,7 +1037,7 @@ const game=(()=>{
   resetPlayer();
   return Object.assign(api,{random,clearInput,openSetup,startRound,menu,restart,togglePause,finish,saveRun,worldReady,
     createActor,spawnGroup,enemies,nextTarget,launch,updateMissiles,hurt,crash,notify,playCue,burst,
-    flightTuning,movePointer,bindControls,cameraEffects,adjustQuality,refreshAudio,graphicsLost,drawGeometry,
-    drawHud,renderRadar,screen,tapGun:()=>command('cannon'),present:dt=>ui.update(dt),beforeStep,afterStep,safePoint,pressed,command,applyFormalFrame,
+    flightTuning,bindControls,cameraEffects,adjustQuality,refreshAudio,graphicsLost,drawGeometry,
+    drawHud,renderRadar,screen,present:dt=>ui.update(dt),beforeStep,afterStep,safePoint,pressed,command,applyFormalFrame,
     perform:action=>startInput(action,options.keys[action]),release:action=>releaseInput(options.keys[action]),screenCount:()=>visibility});
 })();

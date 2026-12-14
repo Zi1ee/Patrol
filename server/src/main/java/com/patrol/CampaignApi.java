@@ -167,7 +167,7 @@ class CampaignApi {
                 row.id=key;row.playerId=player;row.levelNumber=level;row.stars=Math.max(row.stars,stars);
                 progress.save(row);
             }
-            account.coins+=coins;account.diamonds+=diamonds;account.pilotXp+=xp;
+            account.coins+=coins;account.diamonds+=diamonds;PilotMailbox.award(account,xp);
             attempt.settledAt=Instant.now();attempt.stars=stars;attempt.kills=verified.kills();attempt.ticks=verified.frames();
             attempt.shots=verified.shots();attempt.damage=verified.damage();attempt.taken=verified.taken();
             attempt.goldAward=coins;attempt.diamondAward=diamonds;attempt.xpAward=xp;

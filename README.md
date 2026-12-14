@@ -1,29 +1,37 @@
-# Patrol 3.0 · Air Combat & Survival（预览版 5）
+# Patrol 4.0 · Air Combat & Survival
 
-> **[下载 Windows x64 便携版 ZIP](https://github.com/Zi1ee/Patrol/releases/download/v3.0.0-preview.5/Patrol-3.0.0-preview.5-windows-x64.zip)** · [版本说明与校验值](https://github.com/Zi1ee/Patrol/releases/tag/v3.0.0-preview.5)
+秋日湖区、风暴航线和新战机。**Patrol** 是一款单人像素街机飞行游戏：可以自在飞行、执行任务、挑战六章三十关，或在生存夺宝中搜集物资并撤离。
+
+> **[下载 Windows x64 安装版 · 可选 D / E 盘](https://github.com/Zi1ee/Patrol/releases/download/v4.0.0/Patrol-4.0.0-windows-x64-choose-folder-setup.exe)** · **[单文件便携 EXE](https://github.com/Zi1ee/Patrol/releases/download/v4.0.0/Patrol-4.0.0-windows-x64-portable.exe)** · [备用 ZIP](https://github.com/Zi1ee/Patrol/releases/download/v4.0.0/Patrol-4.0.0-windows-x64.zip)
 >
-> 电脑需安装 Edge 或 Chrome。完整解压，进入 `Patrol-3` 文件夹，双击 **Patrol 3.exe**。首次进入请注册本机飞行员，进度保存在当前 Windows 用户下，不会跨电脑同步。
+> [官方发布说明和 SHA-256](https://github.com/Zi1ee/Patrol/releases/tag/v4.0.0) · [玩法与键位](docs/玩法与教程-4.md)
 
-**老玩家升级**：预览版 4 可在首页或「设置 → 更新」找到新版；预览版 3 及更早请直接用上面的下载链接。退出旧游戏，将新包完整解压到另一个目录，在同一个 Windows 用户下用原本的游戏账号登录。确认进度正常再清理旧程序。ZIP 版不自动安装，存档不需要搬动。
+- **安装版**：首装可选本机 NTFS 磁盘上的新目录。可创建桌面快捷方式，核实的旧链接仅在确认后替换并备份。升级沿用安装位置；只有确认清理且新安装通过校验后，才清理受管旧程序。不会删除自己下载的 EXE、ZIP、解压目录或存档。
+- **便携版**：只需一个 EXE，双击开玩，不安装、不手动解压，也不改原快捷方式。若选 ZIP，请完整解压后打开 `Patrol-3` 里的 `Patrol 3.exe`。
+- **启动条件**：Windows x64 和 Edge 或 Chrome，Java 已随包提供。EXE 未签名，Windows 可能显示安全提示。
+- **从 Patrol 3 升级**：旧预览版只检查 3.x 预览频道，须从上面的官方发布页手动下载 4.0。先退出旧游戏，在同一 Windows 用户下用原游戏账号登录，不用搬档。4.0 启动时备份可读取的原数据库，再迁移；确认进度前保留旧包和备份，别让 3.0 和 4.0 交替写同一个存档。账号不跨 Windows 用户或电脑同步。
 
-用 **W / S** 或鼠标滚轮在左下角菜单中选择，按 **Enter** 或点击确认。首次游玩可先进入「飞行学院」。声音默认关闭，可在菜单的「声音」中打开；点击右上角用户名查看飞行员资料。
+## 4.0 更新
 
-在「机库」把已拥有的战机设为出战。8 架战机在飞行中有各自的外形与原色，应用涂装后仍保留机型轮廓。飞行学院和生存模式的免费新手配置使用雀鹰。
+![Patrol 4.0 模式轮播与自由飞行规则入口](docs/screenshots/4.0/mode-carousel.png)
 
-## 本版重点：生存夺宝
+- **机库、账号仓库、商店分开。** 机库只展示已拥有的战机。账号仓库左边是已装备，右边是可排序的闲置装备；右键、菜单键、Shift+F10 或触屏「⋯」打开操作。生存里按 B 打开的局内仓库依然独立。
+- **每日战机。** 商店从未拥有的战机中生成最多三架，每天 **UTC 00:00** 刷新（北京时间 08:00）。当日已购不会补位。战机可用金币或钻石购买，从 Lv.1 起步；涂装和炫彩在单机的机库页面用钻石解锁，预览不收费。
+- **起飞先看规则。** 左下角菜单可用 W/S、滚轮及 Enter。点开始飞行后用 A/D 或左右箭头切换模式卡，再按 Enter 查看规则。飞行时只接受键盘操作，菜单仍可点按。
+- **新飞机与成长。** 红隼、星鳐、极光加入，机库共 11 种机型。敌机外观随种子变化，不影响正式重放。装备和敌机上限提高、每级收益变缓，生存对局仍由本机服务器验证。
+- **飞行员顶栏。** 点击金币、钻石可查赚取方式和用途，邮件里可看更新说明或真实晋级通知。等级紧靠用户名；点用户名查看资料。
 
-- **B 暂停开仓。** 仓库从 10 格可扩到 14、18 格，可选中物品强化、合成或丢弃。拾取装备时会提示配方及缺少的材料。
-- **中期成长与补给。** 调整敌机密度，每个前期阶段提供转向、耐久和补给。暂停可用局内积分买弹药和维修血包（H 使用），不扣账户金币。
-- **追踪弹与撤离。** Tab 选中敌机，J 使用追踪弹，范围内无遮挡即可命中，无需等待锁定。进入绿色 EXIT 后长按 Q **2.5 秒**，右上角显示读条。受伤不打断；松开或离开重置，被击毁不能撤离。
+![Patrol 4.0 仓库：已装备、可排序的闲置清单和右键菜单](docs/screenshots/4.0/account-warehouse.png)
 
-![Preview 5：生存模式的局内仓库与配件合成](docs/screenshots/3.0/preview5-warehouse.png)
+[查看每日商店实机画面](docs/screenshots/4.0/daily-shop.png)
 
-![Preview 5：绿色 EXIT 内的撤离读条](docs/screenshots/3.0/preview5-exit.png)
+默认飞行按键：W/A/S/D 飞行，J 机炮、U 导弹、K 生存追踪弹，E 制动、I 技能，1/2/3 局内强化。B 暂停开仓，H 用维修血包，进入 EXIT 后长按 Q 2.5 秒撤离。飞行学院可以逐项练习。
 
-从源码启动请先准备 JDK、Maven、Node.js 和 Edge 或 Chrome，再双击 `Start-Patrol-3.cmd`。改动源码后双击 `Build-Patrol-3.cmd`。仅练习可执行 `npm run build` 后打开 `dist/Patrol-3.html`。
+从源码启动，请先准备 JDK、Maven、Node.js 和 Edge 或 Chrome，再运行 `Start-Patrol-3.cmd`。只本地练习可先执行 `npm run build`，再打开 `dist/Patrol-3.html`（文件名保留兼容）。详见[构建与升级说明](docs/Patrol4-Windows.md)。
 
-[玩法与教程](docs/玩法与教程-3.md) · [实机录像](docs/screenshots/3.0/academy.webm) · [进度与待办](docs/Patrol-3.0.md) · [关卡、战机、经济与图鉴](docs/数值与图鉴-3.md) · [Windows 更新与存档](docs/Windows-updates-3.md) · [部署、数据库与 API](docs/部署与接口-3.md) · [实测记录](docs/测试报告-3.md)
+## 历史版本
 
+[Patrol 3.0 Preview 5 发布存档](https://github.com/Zi1ee/Patrol/releases/tag/v3.0.0-preview.5) · [旧版玩法与教程](docs/玩法与教程-3.md)
 ## 以下为 2.0 兼容版资料
 
 # Patrol 2.0 · Golden Hour
@@ -32,8 +40,8 @@
 
 ## 下载
 
-- [Windows x64 便携版 Patrol.exe](https://github.com/Zi1ee/Patrol/releases/latest/download/Patrol.exe) — 下载后双击，在独立窗口里离线玩。
-- [浏览器离线版 Patrol.html](https://github.com/Zi1ee/Patrol/releases/latest/download/Patrol.html) — 下载后用支持 WebGL 2 的浏览器打开。
+- [Windows x64 便携版 Patrol.exe](https://github.com/Zi1ee/Patrol/releases/download/patrol-2.0-cursor-lock/Patrol.exe) — 下载后双击，在独立窗口里离线玩。
+- [浏览器离线版 Patrol.html](https://github.com/Zi1ee/Patrol/releases/download/patrol-2.0-cursor-lock/Patrol.html) — 下载后用支持 WebGL 2 的浏览器打开。
 
 桌面版和浏览器版均支持 1080p、WASD 飞行控制，以及鼠标左右键、中键和侧键的自定义绑定。
 

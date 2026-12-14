@@ -5,8 +5,10 @@ const {_electron}=require('playwright-core');
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const assert=require('node:assert/strict');
 const {randomBytes}=require('node:crypto');
-const exe=process.env.PATROL_TEST_EXE||path.resolve(__dirname,'../dist/desktop/Patrol-3-Airframes/Patrol 3.exe');
-const profile=fs.mkdtempSync(path.join(os.tmpdir(),'Patrol3-player-aircraft-test-'));
+const exe=process.env.PATROL_TEST_EXE;
+assert(exe&&fs.existsSync(exe),'Set PATROL_TEST_EXE to the isolated integrated Patrol 4 build');
+const selectMode=require('./mode-select.cjs');
+const profile=fs.mkdtempSync(path.join(os.tmpdir(),'Patrol4-player-aircraft-test-'));
 const password=randomBytes(12).toString('hex')+'-7A';
 const errors=[];
 let app,page;
@@ -49,37 +51,39 @@ async function sign(name,register=false){
   await wait(n=>account.profile?.username===n&&ui.view!=='account',name);
   await page.evaluate(()=>{options.quality='low';});
 }
-// Fund only the newly registered throwaway pilot. Buy, choose, equip, launch,
-// receive tickets, and return after a restart through the ordinary app paths.
+// Grant fixture-only aircraft in the single throwaway account while the app is closed.
+// The three daily purchase slots and server charging are covered independently.
 const {execFileSync}=require('node:child_process');
 const {createHash}=require('node:crypto');
 const pilot='airframe_test',shots=path.join(__dirname,'..','test-results');
 const hash=s=>createHash('sha256').update(s).digest('hex');
-function fixture(){
-  assert(!app&&path.dirname(profile)===os.tmpdir()&&path.basename(profile).startsWith('Patrol3-player-aircraft-test-'));
+function fixture(stock,ids){
+  assert.equal(stock.active,'sparrow');assert.deepEqual(Object.keys(stock.aircraft),['sparrow']);
+  stock.aircraft=Object.fromEntries(ids.map(id=>[id,1]));
+  const hangar=JSON.stringify(stock).replaceAll("'","''");
+  assert(!app&&path.dirname(profile)===os.tmpdir()&&path.basename(profile).startsWith('Patrol4-player-aircraft-test-'));
   const db=path.join(profile,'patrol.mv.db');
   assert(!profile.includes(';')&&fs.realpathSync(db)===db);
   const printed=execFileSync('java',['-cp',process.env.PATROL_H2_JAR,'org.h2.tools.Shell','-url',
     'jdbc:h2:file:'+path.join(profile,'patrol').replaceAll('\\','/')+';IFEXISTS=TRUE','-user','sa','-password','','-sql',
-    "UPDATE player_account SET coins=100000 WHERE username='airframe_test' AND coins=3000 AND (SELECT COUNT(*) FROM player_account)=1;"],
+    "UPDATE player_account SET diamonds=1000, hangar='"+hangar+"' WHERE username='airframe_test' AND (SELECT COUNT(*) FROM player_account)=1;"],
     {encoding:'utf8',windowsHide:true});
   assert.match(printed,/Update count: 1/);
 }
 async function equip(id){
-  await click('#brief-nav [data-cmd=hangar]');await click('[data-hangar=planes]');
+  await click('#brief-nav [data-cmd=hangar]');
   await click('[data-aircraft="'+id+'"]');
-  if(await page.locator('[data-order=buy][data-item="'+id+'"]').count()){
-    await click('[data-order=buy][data-item="'+id+'"]');
-    await wait(k=>!!account.inventory.hangar.aircraft[k]&&!!document.querySelector('[data-order=choose]:enabled'),id);
-  }
-  await click('[data-order=choose][data-item="'+id+'"]');
-  await wait(k=>account.inventory.hangar.active===k&&!!document.querySelector('[data-order=choose]:enabled'),id);
+  const action=page.locator('[data-hangar4=choose][data-item="'+id+'"]');
+  if(await action.isEnabled())await action.click();
+  await wait(k=>account.inventory.hangar.active===k&&!account.inventoryPending,id);
+  assert(await action.isDisabled(),'active aircraft must be marked active');
   assert.equal(await page.evaluate(async()=>(await account.request('/inventory')).hangar.active),id);
   // Browsing an unselected plane must not override the deployed one.
   await click('[data-aircraft="'+(id==='sparrow'?'titan':'sparrow')+'"]');await cmd('back');
 }
 async function launch(mode,selected){
-  await click('#launch');await click('[data-mode="'+mode+'"]');
+  if(mode==='training'){await cmd('lessons');await cmd('course');}
+  else{await click('#launch');await selectMode(page,mode);}
   if(mode==='free'){
     const picker=page.locator('[data-cfg=plane]');
     assert.equal(await picker.inputValue(),await page.evaluate(()=>account.inventory.hangar.active));
@@ -91,8 +95,7 @@ async function launch(mode,selected){
     const insured=page.locator('[data-prep=insured]');
     if(await insured.isChecked()!==!!selected)await click('[data-prep=insured]');
     await cmd('survival-launch');
-  }else if(mode==='training'){await cmd('lessons');await cmd('course');}
-  else await cmd('launch');
+  }else if(mode!=='training')await cmd('launch');
   await wait(m=>game.playing&&game.run?.config.mode===m,mode);
 }
 async function menu(){
@@ -126,7 +129,9 @@ async function main(){
  try{
   assert(process.env.PATROL_H2_JAR,'Set PATROL_H2_JAR to the test H2 driver used by server/pom.xml');
   fs.mkdirSync(shots,{recursive:true});
-  await open();await sign(pilot,true);await close();fixture();
+  await open();await sign(pilot,true);
+  const {shipyard,ids:fixtureIds}=await page.evaluate(()=>({shipyard:account.inventory.hangar,ids:Object.keys(patrolCatalog.aircraft)}));
+  await close();fixture(shipyard,fixtureIds);
   await open();await sign(pilot);
   await page.evaluate(()=>{options.quality='medium';game.adjustQuality(0);});
   const ids=await page.evaluate(()=>Object.keys(patrolCatalog.aircraft));
@@ -139,17 +144,22 @@ async function main(){
   }
   const unique=field=>new Set(models.map(m=>m[field])).size;
   console.log('Unique 3D shapes, palettes, chase and overhead:',unique('geometry'),unique('paint'),unique('pixels'),new Set(overview.map(m=>m.pixels)).size);
-  assert.equal(ids.length,8);
-  for(const property of ['geometry','paint','pixels'])assert.equal(unique(property),8);
-  assert.equal(new Set(overview.map(m=>m.pixels)).size,8);
+  assert.equal(ids.length,11);
+  for(const property of ['geometry','paint','pixels'])assert.equal(unique(property),ids.length);
+  assert.equal(new Set(overview.map(m=>m.pixels)).size,ids.length);
   await launch('free','falcon');assert.deepEqual((await frame('falcon')).geometry,models[1].geometry);await menu();
   await equip('phoenix');await launch('free');await frame('phoenix');await menu();
   await launch('dogfight');await frame('phoenix');await menu();
   await launch('training');await frame('sparrow');await menu();
-  await click('#brief-nav [data-cmd=hangar]');await click('[data-hangar=shop]');await click('[data-order=buy][data-item=forest]');
-  await wait(()=>account.inventory.hangar.items.forest===1&&!!document.querySelector('[data-order=buy]:enabled'));
-  await click('[data-hangar=inventory]');await click('[data-order=skin][data-item=forest]');
-  await wait(()=>account.inventory.hangar.skin==='forest'&&!!document.querySelector('[data-order=skin]:enabled'));
+  await click('#brief-nav [data-cmd=hangar]');await click('[data-aircraft=phoenix]');
+  const before=await page.evaluate(()=>account.inventory.diamonds);
+  await page.locator('#skin-picker').selectOption('forest');
+  assert.equal(await page.evaluate(()=>account.inventory.diamonds),before);
+  await click('[data-hangar4=unlockskin][data-item=forest]');await click('#pilot-prompt [data-prompt-answer=yes]');
+  await wait(()=>account.inventory.hangar.cosmetics.phoenix?.includes('forest')&&!account.inventoryPending);
+  assert(!await page.evaluate(()=>account.inventory.hangar.cosmetics.sparrow?.includes('forest')));
+  await click('[data-hangar4=skin][data-item=forest]');
+  await wait(()=>account.inventory.hangar.skin==='forest'&&!account.inventoryPending);
   await cmd('back');await close();await open();await sign(pilot);
   assert.equal(await page.evaluate(()=>account.inventory.hangar.active),'phoenix');
   await launch('campaign');
@@ -157,7 +167,8 @@ async function main(){
   const painted=await frame('phoenix',1,'forest','forest');
   assert.equal(painted.geometry,models[6].geometry);assert.notEqual(painted.paint,models[6].paint);await menu();
   await launch('survival',true);await frame('sparrow');
-  page.once('dialog',d=>d.accept());await page.evaluate(()=>account.abandonSurvival());await wait(()=>!game.run&&!account.expedition.active);
+  await page.evaluate(()=>void account.abandonSurvival());await click('#pilot-prompt [data-prompt-answer=yes]');
+  await wait(()=>!game.run&&!account.expedition.active);
   await page.evaluate(()=>ui.close());
   await launch('survival',false);await frame('phoenix',1,'forest');
   assert.deepEqual(errors,[]);

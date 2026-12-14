@@ -2,6 +2,7 @@ const {_electron}=require('playwright-core');
 const {join,resolve}=require('node:path');
 const fs=require('node:fs');
 const assert=require('node:assert/strict');
+const chooseMode=require('./mode-select.cjs');
 const profile=fs.mkdtempSync(resolve('test-results/desktop-test-'));
 const executablePath=resolve('dist/desktop/Patrol-3/Patrol 3.exe');
 let app;
@@ -21,7 +22,7 @@ async function run(first){
     await page.waitForFunction(()=>account.profile?.username==='desktop_pilot'&&ui.view!=='account');
     if(first){
       await page.locator('[data-cmd=back]').last().click();
-      await page.click('#launch');await page.click('[data-mode=campaign]');
+      await page.click('#launch');await chooseMode(page,'campaign');
       await page.click('[data-cmd=campaign]');await page.click('[data-cmd=level-launch]');
       await page.waitForFunction(()=>game.playing);
       assert.equal(await page.evaluate(()=>getComputedStyle(skybox).cursor),'none');

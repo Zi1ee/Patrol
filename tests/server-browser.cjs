@@ -2,6 +2,7 @@ const {chromium}=require('playwright-core');
 const {existsSync}=require('node:fs');
 const {randomBytes}=require('node:crypto');
 const assert=require('node:assert/strict');
+const chooseMode=require('./mode-select.cjs');
 
 const url=process.env.PATROL_TEST_URL||'http://127.0.0.1:18765/';
 const executablePath=process.env.PATROL_CHROME||[
@@ -38,7 +39,7 @@ async function main(){
     assert.equal(await page.evaluate(()=>account.profile.coins),3000);
     await page.locator('[data-cmd=back]').last().click();
     await page.locator('#launch').click();
-    await page.locator('[data-mode=campaign]').click();
+    await chooseMode(page,'campaign');
     await page.locator('[data-cmd=campaign]').click();
     await page.locator('[data-level="2"]').click();
     assert.equal(await page.locator('[data-cmd=level-launch]').count(),0);
@@ -81,11 +82,17 @@ async function main(){
     await shot('lobby');
     await page.locator('#brief-nav [data-cmd=hangar]').click();
     await shot('hangar');
-    await page.locator('[data-hangar=shop]').click();
-    await page.locator('[data-order=buy][data-item=plate]').click();
+    await page.locator('#patrol-dialog [data-cmd=back]').last().click();
+    await page.locator('#brief-nav [data-cmd=shop]').click();
+    await page.locator('[data-market4=tab][data-item=equipment]').click();
+    await page.locator('[data-market4=buy][data-item=plate]').click();
+    await page.locator('#pilot-prompt [data-prompt-answer=yes]').click();
     await waitFor(()=>account.inventory.hangar.items.plate===1);
-    await page.locator('[data-hangar=inventory]').click();
-    await page.locator('[data-order=toggle][data-item=plate]').click();
+    await page.locator('#patrol-dialog [data-cmd=back]').last().click();
+    await page.locator('#brief-nav [data-cmd=account-warehouse]').click();
+    await page.locator('[data-gear-row=plate] .market4-more').focus();
+    await page.keyboard.press('Shift+F10');
+    await page.locator('[role=menuitem][data-market4=toggle]').click();
     await waitFor(()=>account.inventory.hangar.fitted.includes('plate'));
     const armor=await page.evaluate(()=>loadout.combat(loadout.snapshot(account.inventory.hangar)).armor);
     assert.ok(armor>.1);
@@ -111,7 +118,7 @@ async function main(){
 
     await page.evaluate(()=>game.menu());
     await page.locator('#launch').click();
-    await page.locator('[data-mode=survival]').click();
+    await chooseMode(page,'survival');
     await page.locator('[data-cmd=survival-prep]').click();
     await page.locator('[data-cmd=survival-launch]').click();
     await waitFor(()=>game.playing&&game.run.expedition);
@@ -155,6 +162,7 @@ async function main(){
     assert.equal(loss.after.cannon,loss.before.cannon-100);
     assert.equal(loss.after.missile,loss.before.missile-3);
     assert.equal(loss.after.plate,undefined);
+    require('node:fs').mkdirSync('test-results',{recursive:true});
     require('node:fs').writeFileSync('test-results/latest-pilot.json',JSON.stringify({username,coins:await page.evaluate(async()=>(await account.request('/profile')).coins)}));
     assert.deepEqual(errors,[]);
     console.log('Account, verified campaign, forged and repeated settlement, purchases, gear, verified survival extraction, and risk loss passed.');

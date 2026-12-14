@@ -87,6 +87,11 @@ const survival=(()=>{
     if(chosen.id===5) ship.hp=Math.min(ship.maxHp,ship.hp+26);
     s.upgrades++;s.choices=[];applyBuild(run);game.notify([en,zh],2,'team');
   }
+  // Pure fictional progression; no random draws or jumps to existing actors.
+  const enemyLevel=(seconds,chapter=0)=>clamp(1+Math.floor(Math.max(0,seconds)/(chapter?90:27))+
+    Math.floor(Math.max(0,chapter-1)/3),1,14);
+  const enemyDurability=level=>1+(clamp(level,1,14)-1)*.045;
+  const enemyPressure=level=>1+(clamp(level,1,14)-1)*.022;
   function spawn(run){
     const s=run.expedition;
     const tier=s.stage>=4&&s.threats%6===0?4:Math.min(3,Math.floor(game.random()*(s.stage+1)));
@@ -94,9 +99,10 @@ const survival=(()=>{
     const degrees=(game.random()-.5)*(s.stage>=2?4.5:1.6);
     const range=155+game.random()*60,yaw=ship.yaw+degrees;
     const p=add(ship.p,mul(frameAxes(yaw,0,0).f,range));
-    const challenge=Math.min(.15,s.upgrades*.01+run.kills*.004);
+    const level=enemyLevel(run.time);
+    const challenge=Math.min(.08,s.upgrades*.006+run.kills*.002);
     game.createActor('enemy',game.safePoint(p[0],p[1]+7,p[2]),{title:role.toUpperCase()+' '+(++s.threats),
-      yaw:yaw+Math.PI,hp:70*hp*(1+challenge),turn,armor,threat:tier});
+      yaw:yaw+Math.PI,hp:70*hp*(enemyDurability(level)+challenge),turn,armor,threat:tier,level});
     if(tier>=3) game.notify(['ELITE CONTACT','精英敌机接近'],2.2,'danger');
   }
   function tick(run,dt){
@@ -185,5 +191,5 @@ const survival=(()=>{
       ammo:Math.floor(carried.ammo),missiles:Math.floor(carried.reserve),repairs:carried.repairs,crafts:s.crafts};
   }
   const choiceNames=s=>s.choices.map(choice=>textFor(...upgrades[choice.id].slice(0,2)));
-  return {rules,supplies,upgrades,pools,traits,supplyPool,stageCargo,opening,start,exercise,kill,tick,action,result,choiceNames,lootName};
+  return {rules,supplies,upgrades,pools,traits,supplyPool,stageCargo,opening,enemyLevel,enemyDurability,enemyPressure,start,exercise,kill,tick,action,result,choiceNames,lootName};
 })();

@@ -1,7 +1,8 @@
 'use strict';
 const MOUSE_CODES=Object.freeze(['Mouse0','Mouse1','Mouse2','Mouse3','Mouse4']);
-const KEY_LAYOUT=2;
-const DEFAULT_KEYS=Object.freeze({camera:'Space',launch:'Mouse2',cannon:'Mouse0',target:'Tab',roll:'KeyR',boost:'ControlLeft',powerUp:'Digit1',powerDown:'Digit2',radar:'KeyG',map:'KeyM',look:'AltLeft',gear:'KeyL',left:'KeyA',right:'KeyD',up:'KeyW',down:'KeyS',pause:'Escape',photo:'KeyP',skill:'KeyX',repair:'KeyH',upgrade1:'KeyZ',upgrade2:'KeyC',upgrade3:'KeyV',craft:'KeyB',discard:'KeyJ',extract:'KeyQ'});
+const KEY_LAYOUT=3;
+const PREVIEW_KEYS=Object.freeze({camera:'Space',launch:'Mouse2',cannon:'Mouse0',target:'Tab',roll:'KeyR',boost:'ControlLeft',powerUp:'Digit1',powerDown:'Digit2',radar:'KeyG',map:'KeyM',look:'AltLeft',gear:'KeyL',left:'KeyA',right:'KeyD',up:'KeyW',down:'KeyS',pause:'Escape',photo:'KeyP',skill:'KeyX',repair:'KeyH',upgrade1:'KeyZ',upgrade2:'KeyC',upgrade3:'KeyV',craft:'KeyB',discard:'KeyJ',extract:'KeyQ'});
+const DEFAULT_KEYS=Object.freeze({camera:'Space',launch:'KeyU',cannon:'KeyJ',target:'Tab',roll:'KeyR',boost:'ControlLeft',brake:'KeyE',radar:'KeyG',map:'KeyM',look:'AltLeft',gear:'KeyL',left:'KeyA',right:'KeyD',up:'KeyW',down:'KeyS',pause:'Escape',photo:'KeyP',skill:'KeyI',repair:'KeyH',upgrade1:'Digit1',upgrade2:'Digit2',upgrade3:'Digit3',craft:'KeyB',discard:'KeyK',extract:'KeyQ'});
 const LEGACY_KEYS=Object.freeze({launch:'KeyF',cannon:'KeyG',boost:'ShiftLeft',powerUp:'KeyW',powerDown:'KeyS',radar:'KeyV',left:'ArrowLeft',right:'ArrowRight',up:'ArrowUp',down:'ArrowDown'});
 const DEFAULT_OPTIONS=Object.freeze({difficulty:'normal',language:'zh',flight:'arcade',protect:true,sensitivity:1,inverted:false,quality:'auto',master:.65,engine:.7,combat:.7,muted:true,debug:false,radar:true,hudMap:1,hudStatus:1,hudTask:1,day:'sunset',weather:'clear',fuel:false,keys:DEFAULT_KEYS});
 const DEFAULT_STATS=Object.freeze({sorties:0,seconds:0,distance:0,kills:0,shots:0,hits:0,missions:0,score:0,survival:0,rating:0,achievements:[],wins:0});
@@ -33,18 +34,22 @@ const store=(()=>{
     close(){session=null;flush=null;}
   };
 })();
+function keyboardCode(code){return typeof code==='string'&&/^[A-Za-z][A-Za-z0-9]{0,39}$/.test(code)&&!code.startsWith('Mouse')&&code!=='Unidentified';}
 function changeBinding(keys,action,code){
+  if(!Object.hasOwn(keys,action)||!keyboardCode(code))return false;
   const owner=Object.keys(keys).find(key=>keys[key]===code);
   if(owner) keys[owner]=keys[action];
   keys[action]=code;
+  return true;
 }
 function readOptions(){
   const savedOptions=store.get('options')||{}, keys={...DEFAULT_KEYS}, result={...DEFAULT_OPTIONS};
   for(const action of Object.keys(keys)){
     const saved=savedOptions.keys?.[action];
-    const oldDefault=LEGACY_KEYS[action]??DEFAULT_KEYS[action];
-    if(typeof saved==='string' && /^[A-Za-z][A-Za-z0-9]{0,39}$/.test(saved) &&
-       (savedOptions.keyLayout===KEY_LAYOUT || saved!==oldDefault)) changeBinding(keys,action,saved);
+    if(!keyboardCode(saved))continue;
+    if(savedOptions.keyLayout===KEY_LAYOUT){changeBinding(keys,action,saved);continue;}
+    if(saved===PREVIEW_KEYS[action]||saved===LEGACY_KEYS[action]||Object.values(DEFAULT_KEYS).includes(saved))continue;
+    changeBinding(keys,action,saved);
   }
   const choices={language:['zh','en'],difficulty:Object.keys(DIFFICULTY),flight:['arcade','advanced'],quality:Object.keys(QUALITY),
     day:['sunset','cycle','dawn','noon','night'],weather:['clear','cycle','fog','rain','storm']};

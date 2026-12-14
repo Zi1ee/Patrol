@@ -5,8 +5,10 @@ const {_electron}=require('playwright-core');
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const assert=require('node:assert/strict');
 const {randomBytes}=require('node:crypto');
-const exe=process.env.PATROL_TEST_EXE||path.resolve(__dirname,'../dist/desktop/Patrol-3-MenuOrder/Patrol 3.exe');
-const profile=fs.mkdtempSync(path.join(os.tmpdir(),'Patrol3-title-menu-test-'));
+const exe=process.env.PATROL_TEST_EXE;
+assert(exe&&fs.existsSync(exe),'Set PATROL_TEST_EXE to the isolated integrated Patrol 4 build');
+const selectMode=require('./mode-select.cjs');
+const profile=fs.mkdtempSync(path.join(os.tmpdir(),'Patrol4-title-menu-test-'));
 const password=randomBytes(12).toString('hex')+'-7A';
 const errors=[];
 let app,page;
@@ -73,13 +75,15 @@ async function main(){
   await snap('start');
   assert.equal(await page.locator(active).count(),1,'No selected menu entry');
   const names=await page.locator(group+'button').evaluateAll(bs=>bs.map(b=>b.dataset.cmd||b.id));
-  assert.deepEqual(names,['launch','lessons','hangar','achievements','stats','controls','perspective','menu-sound','settings']);
+  assert.deepEqual(names,['launch','lessons','hangar','account-warehouse','shop','achievements','stats','controls','perspective','menu-sound','settings']);
   assert.equal((await page.locator(group+'button').last().innerText()).trim(),'设置');
   console.log('Actual order:',(await page.locator(group+'button').allInnerTexts()).join(' > '));
   assert.equal(await at(),'launch');
-  assert.equal((await page.locator('.topbar .tools').innerText()).trim(),'menu_pilot');
+  assert.deepEqual(await page.locator('#pilot-tools > button').evaluateAll(bs=>bs.map(b=>b.id)),['pilot-coins','pilot-diamonds','pilot-mail','pilot-name']);
+  assert.deepEqual(await page.locator('#pilot-name > span').evaluateAll(bs=>bs.map(b=>b.textContent)),['Lv.1','menu_pilot']);
+  assert(await page.locator('#pilot-coins').getAttribute('aria-label').then(s=>s.includes('3000')));
   assert(await page.locator('.bottom').isHidden()&&await page.locator('.views').isHidden());
-  assert((await page.locator('#pilot-card').innerText()).includes('3000'));
+  assert((await page.locator('#pilot-card').innerText()).includes('雀鹰'));
   const cdp=await page.context().newCDPSession(page);
   async function resize(width,height){
     await cdp.send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
@@ -87,7 +91,7 @@ async function main(){
     const layout=await page.evaluate(()=>{
       const inside=s=>{const r=document.querySelector(s).getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1&&r.top>=-1&&r.bottom<=innerHeight+1;};
       const frame=document.querySelector('#brief-nav'),r=frame.getBoundingClientRect(),b=frame.querySelector('[aria-current=true]').getBoundingClientRect();
-      return {within:['.brand','.launch h1','#pilot-card','#brief-nav','#pilot-name'].every(inside),
+      return {within:['.brand','.launch h1','#pilot-card','#brief-nav','#pilot-tools'].every(inside),
         left:r.left<innerWidth*.21,bottom:r.bottom>innerHeight*.74,scroll:frame.scrollHeight>frame.clientHeight,
         active:b.top>=r.top-1&&b.bottom<r.bottom+1,clean:!scrollX&&!scrollY&&frame.scrollWidth<=frame.clientWidth+1};
     });
@@ -106,7 +110,14 @@ async function main(){
   await cmd('back');await wait(()=>!ui.view);
   assert.equal(await page.evaluate(()=>document.activeElement.id),'pilot-name');
   assert.equal(await at(),'launch');
-  console.log('PASS: username only, profile click/Enter, focus restored without changing selection.');
+  console.log('PASS: ordered wallet/mail/name tools, profile click/Enter and focus restoration.');
+  for(const [button,view] of [['#pilot-coins','coins'],['#pilot-diamonds','diamonds'],['#pilot-mail','mailbox']]){
+    await page.locator(button).press('Enter');await wait(v=>ui.view===v,view);
+    if(view!=='mailbox')assert.equal(await page.locator('.currency-columns li').count(),5);
+    else assert(await page.locator('.pilot-mailbox').isVisible());
+    await key('Escape');await wait(()=>!ui.view);
+    assert.equal(await page.evaluate(()=>document.activeElement.id),button.slice(1));
+  }
   await page.locator('#home-down').click();assert.equal(await at(),names[1]);
   await page.locator('#home-up').click();assert.equal(await at(),'launch');
   await page.evaluate(()=>{
@@ -137,8 +148,26 @@ async function main(){
   const before=await cues();await key('w');await key('s');assert.equal(await cues(),before+2);
   for(let i=0;i<names.length;i++)await key('w');
   assert.equal(await at(),'launch');const high=await cues();await wheel(-120);assert.equal(await cues(),high);
-  await key('Enter');await wait(()=>ui.view==='setup');await key('Escape');await wait(()=>!ui.view);
-  for(const action of ['hangar','controls','stats','achievements','settings','lessons']){
+  await key('Enter');await wait(()=>ui.view==='setup');await snap('carousel-wide');
+  await cdp.send('Emulation.setDeviceMetricsOverride',{width:390,height:720,deviceScaleFactor:1,mobile:false});
+  const cards=[];
+  for(const [i,mode] of ['free','dogfight','campaign','survival'].entries()){
+    assert.equal(await page.locator('.mode-card').getAttribute('data-open-mode'),mode);
+    const bg=await page.locator('.mode-carousel').evaluate(e=>e.style.getPropertyValue('--mode-background'));
+    assert(bg.includes('data:image/svg+xml'));cards.push(bg);
+    assert(await page.locator('.mode-card').evaluate(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1;}));
+    if(i===0)await snap('carousel-narrow');
+    if(i===1)await page.locator('[data-mode-step="1"]').click();else await key('d');
+  }
+  assert.equal(new Set(cards).size,4);assert.equal(await page.locator('.mode-card').getAttribute('data-open-mode'),'free');
+  await key('a');assert.equal(await page.locator('.mode-card').getAttribute('data-open-mode'),'survival');
+  await page.locator('.mode-card').click();await wait(()=>ui.view==='mode-rules');
+  assert((await page.locator('.mode-rules').innerText()).includes('2.5'));
+  await key('Escape');await wait(()=>ui.view==='setup');
+  assert.equal(await page.evaluate(()=>document.activeElement.dataset.openMode),'survival');
+  await key('Escape');await wait(()=>!ui.view);
+  await cdp.send('Emulation.setDeviceMetricsOverride',{width:1280,height:800,deviceScaleFactor:1,mobile:false});
+  for(const action of ['hangar','account-warehouse','shop','controls','stats','achievements','settings','lessons']){
     await page.locator(group+'[data-cmd='+action+']').click();await wait(n=>ui.view===n,action);
     assert.equal(await at(),action);
     if(action==='settings'){
@@ -149,7 +178,7 @@ async function main(){
   const quiet=await cues();await key('s');await wheel(120);assert.equal(await cues(),quiet);
   await page.locator(group+'[data-cmd=perspective]').click();await wait(()=>ui.view==='perspective');
   await click('[data-start-view="0"]');await wait(()=>ui.view==='setup');
-  await click('[data-mode=free]');await cmd('launch');await wait(()=>game.playing);
+  await selectMode(page,'free');await cmd('launch');await wait(()=>game.playing);
   assert.equal(await page.evaluate(()=>cameraMode),0);
   assert(await page.locator('.bottom').isVisible()&&await page.locator('.views').isVisible()&&await page.locator('#sound').isVisible());
   await page.keyboard.down('w');assert(await page.evaluate(()=>input.keys.has('KeyW')));await page.keyboard.up('w');

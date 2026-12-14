@@ -43,9 +43,13 @@ const account=(()=>{
     catch{throw Error('unreachable');}
     if(!response.ok){
       const message=await response.json().catch(()=>null);
-      throw Error(message?.code||(response.status===401||response.status===403?'login_required':'unreachable'));
+      const error=Error(message?.code||(response.status===401||response.status===403?'login_required':'unreachable'));
+      error.ambiguousWrite=response.status>=500||response.status===408;
+      throw error;
     }
-    return response.status===204||response.status===201?null:response.json();
+    if(response.status===204||response.status===201)return null;
+    try{return await response.json();}
+    catch{const error=Error('unreachable');error.ambiguousWrite=true;throw error;}
   }
   function saveLabel(compact=false){
     if(saveState==='failed') return compact?textFor('Save failed · pause to retry','保存失败 · 暂停后重试'):
@@ -131,6 +135,7 @@ const account=(()=>{
   }
   function leave(code=''){
     game.menu(); clearTimeout(timer);
+    inventoryEpoch++;inventoryVersion++;inventoryWrite=null;inventoryRetries.clear();
     api.profile=null;api.goals=null;goalTab='all';goalMessage='';api.campaign=null;api.inventory=null;api.expedition=null;api.campaignMessage='';api.survivalMessage='';session=null;memory=null;lastSaved='';showSave('');store.close();
     refreshPlayer();formMode='login';errorCode=code;ui.open('account');
   }
@@ -228,7 +233,51 @@ const account=(()=>{
     }finally{claiming=false;if(ui.view==='achievements') ui.redraw();}
   }
   async function loadCampaign(){api.campaign=await request('/campaign');}
-  async function loadInventory(){api.inventory=await request('/inventory');}
+  let inventoryEpoch=0,inventoryVersion=0,inventoryRead=0,inventoryReadApplied=0,inventoryWrite=null;
+  const inventoryRetries=new Map();
+  Object.defineProperty(api,'inventoryPending',{get:()=>!!inventoryWrite});
+  function applyInventory(model){
+    api.inventory=model;
+    if(api.profile&&model)Object.assign(api.profile,{coins:model.coins,diamonds:model.diamonds,parts:model.parts});
+    return model;
+  }
+  async function loadInventory(){
+    const version=inventoryVersion,epoch=inventoryEpoch,read=++inventoryRead;
+    const model=await request('/inventory');
+    if(epoch===inventoryEpoch&&version===inventoryVersion&&read>inventoryReadApplied&&!inventoryWrite){inventoryReadApplied=read;applyInventory(model);}
+    return api.inventory;
+  }
+  async function mutateInventory({action,item,quantity=1,aircraft,currency}){
+    if(!api.profile)throw Error('login_required');
+    const order={action,item,quantity,...(aircraft?{aircraft}:{}),...(currency?{currency}:{})};
+    const signature=JSON.stringify(order);
+    if(inventoryWrite){
+      if(inventoryWrite.signature!==signature)throw Error('order_pending');
+      return inventoryWrite.promise;
+    }
+    const epoch=inventoryEpoch;
+    const requestId=inventoryRetries.get(signature)||crypto.randomUUID();
+    const token={signature,promise:null};
+    inventoryVersion++;
+    inventoryWrite=token;
+    token.promise=(async()=>{
+      try{
+        const model=await request('/inventory',{method:'POST',data:{...order,requestId}});
+        if(epoch!==inventoryEpoch||inventoryWrite!==token)throw Error('login_required');
+        inventoryVersion++;
+        inventoryRetries.delete(signature);
+        return applyInventory(model);
+      }catch(error){
+        if(epoch===inventoryEpoch&&inventoryWrite===token){
+          if(error.message==='unreachable'||error.ambiguousWrite)inventoryRetries.set(signature,requestId);
+          else inventoryRetries.delete(signature);
+        }
+        if(error.ambiguousWrite)throw Error('unreachable');
+        throw error;
+      }finally{if(inventoryWrite===token)inventoryWrite=null;}
+    })();
+    return token.promise;
+  }
   async function loadSurvival(){api.expedition=await request('/survival');}
   let starting=false;
   async function launchCampaign(level,gesture){
@@ -269,11 +318,18 @@ const account=(()=>{
     }finally{starting=false;}
   }
   async function abandonSurvival(){
-    if(starting||!api.expedition?.active) return;
-    if(!window.confirm(textFor('Abandon this flight and forfeit its carried supplies?', '确定放弃本局并丢弃带入的物资？'))) return;
+    const ticket=api.expedition?.active,owner=session;
+    if(starting||!ticket||!api.profile) return;
     starting=true;
     try{
-      await request('/survival/'+api.expedition.active.id+'/abandon',{method:'POST'});
+      const yes=await pilotDialogs.confirm({
+        title:textFor('Abandon this flight?','放弃本局？'),
+        body:textFor('The supplies carried into this flight will be lost.','本局带入的物资将丢失。'),
+        confirm:textFor('Abandon flight','放弃本局'),cancel:textFor('Continue later','暂不放弃'),destructive:true
+      });
+      if(!yes||owner!==session||ticket.id!==api.expedition?.active?.id)return;
+      await request('/survival/'+ticket.id+'/abandon',{method:'POST'});
+      if(owner!==session)return;
       await Promise.all([loadSurvival(),loadInventory()]);
       if(game.run?.expedition) game.menu();
       ui.open('survival-prep');
@@ -305,5 +361,5 @@ const account=(()=>{
       if(errorCode==='login_required') session=null;
     }finally{pending=false;if(ui.view==='account') ui.redraw();}
   });
-  return Object.assign(api,{connect,contents,command,request,saveIndicator,flushPreferences,pendingGoals,awards,rewardClick,loadGoals,launchCampaign,settleCampaign,loadInventory,launchSurvival,abandonSurvival});
+  return Object.assign(api,{connect,contents,command,request,saveIndicator,flushPreferences,pendingGoals,awards,rewardClick,loadGoals,launchCampaign,settleCampaign,loadInventory,mutateInventory,launchSurvival,abandonSurvival});
 })();

@@ -132,3 +132,14 @@ test('Windows transfer uses only bound assets, verifies bytes, marks Internet zo
   await assert.rejects(()=>download(home,wrong,new AbortController().signal,()=>{}),/checksum/);
   assert.deepEqual(await fs.readdir(home),[]);
 });
+test('Patrol 4 stable is a separate channel and manual installers never qualify',async()=>{
+ const windows='Patrol-4.0.1-windows-x64-choose-folder-setup.exe';
+ const next={...release('4.0.1'),assets:[{name:windows,state:'uploaded',size:256,digest:'sha256:'+'a'.repeat(64),browser_download_url:repo+'/download/v4.0.1/'+windows}]};
+ assert.equal(choose([release('3.0.0-preview.8'),release('4.0.2-preview.1'),next],'4.0.0').version,'4.0.1');
+ assert.equal(choose([next],'4.0.0').target,null);
+ assert.equal(choose([next],'3.0.0-preview.5'),null);
+ assert.equal(releasePage('4.0.1'),repo+'/tag/v4.0.1');
+ const {api,events}=fixture({current:'4.0.0',list:async()=>[next]});
+ assert.equal((await api.check()).phase,'manual');
+ await api.download();await api.install();assert.deepEqual(events,[]);
+});

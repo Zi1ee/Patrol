@@ -1,0 +1,84 @@
+/* Patrol 4.0 flight desk: account strip, sortie cards, and in-game messages. */
+#pilot-tools:not([hidden]){display:flex;align-items:center;gap:4px;min-width:0}
+.topbar{gap:10px}
+.topbar .brand{flex:0 0 auto}
+.topbar .tools{min-width:0;justify-content:flex-end}
+#pilot-tools>button:not(#pilot-name){flex:none}
+#pilot-tools>button{position:relative;display:inline-flex;align-items:center;gap:5px;min-width:0;padding:5px 8px;min-height:35px;color:var(--cream);background:#261c2b;border:1px solid #574656;font:600 12px var(--mono)}
+#pilot-tools>button:is(:hover,:focus-visible){border-color:var(--amber);background:#433040;color:var(--cream);text-decoration:none}
+#pilot-tools>button:focus-visible,.mode-card:focus-visible,.mode-arrow:focus-visible,.mail-row:focus-visible,#pilot-prompt button:focus-visible{outline:2px solid #ffe1aa;outline-offset:2px}
+#pilot-tools>button .item-art{height:20px;width:20px;flex:none}
+#pilot-tools #pilot-name{padding:5px 8px;display:flex;flex:0 1 auto;max-width:min(30vw,190px)}
+#pilot-tools #pilot-name .pilot-username{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pilot-level{color:#b4e6c9;background:#1b302d;border:1px solid #486b60;padding:3px 5px;flex:none;line-height:1}
+.pilot-unread{position:absolute;right:-4px;top:-6px;border:1px solid #602d2c;background:#f5b681;color:#26202d;border-radius:6px;font-size:10px;min-width:14px;text-align:center;line-height:12px;padding:0 2px;z-index:2}
+#pilot-tools [hidden]{display:none}
+.currency-guide{color:var(--cream)}
+.currency-balance{display:flex;align-items:center;gap:12px;padding:13px;background:#2a2030;border:1px solid #684858}
+.currency-balance .item-art{width:30px;height:30px}
+.currency-balance strong{font:700 25px var(--mono);color:var(--amber)}
+.currency-balance span{color:#c9ad9e}
+.currency-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:10px}
+.currency-columns section{padding:13px;border:1px solid #57434f;background:#231a29}
+.currency-columns h3{margin:0;color:#e8b88d}
+.currency-columns ul,.mode-rules ul{margin:8px 0 0;padding-left:18px;line-height:1.65}
+.currency-guide>p{color:#dcc0ad;margin:13px 1px}
+.pilot-mailbox{display:grid;grid-template-columns:minmax(155px,1fr) minmax(0,2fr);gap:10px;min-height:215px}
+.mail-list{display:grid;align-content:start;gap:4px;max-height:min(53vh,420px);overflow:auto;padding:3px}
+.mail-row{width:100%;text-align:left;padding:12px;border:1px solid #5d4554;background:#2a2132;color:var(--cream)}
+.mail-row small,.mail-row strong{display:block;overflow-wrap:anywhere}
+.mail-row small{font:600 11px var(--mono);color:#ceb2a3}
+.mail-row[data-unread=true] small{color:var(--amber)}
+.mail-row[aria-pressed=true]{background:#453345;border-color:var(--amber)}
+.mail-reader{padding:16px;border:1px solid #57434f;background:#241c2b;overflow-wrap:anywhere}
+.mail-reader h3{margin:0 0 8px;color:var(--amber)}
+.mail-reader p{line-height:1.6;white-space:pre-wrap;margin:0}
+#patrol-dialog[data-view=setup],#patrol-dialog[data-view=mode-rules]{width:min(880px,calc(100vw - 28px))}
+.mode-carousel,.mode-rules{position:relative;isolation:isolate;overflow:hidden;border:1px solid #816674;background:#32253b;color:#ffe5c2}
+.mode-carousel:before,.mode-rules:before{
+ content:"";position:absolute;inset:0;z-index:-2;background:var(--mode-background) center/cover no-repeat;filter:blur(4px)
+}
+.mode-carousel:after,.mode-rules:after{content:"";position:absolute;inset:0;z-index:-1;background:#20182b58}
+.mode-carousel{display:grid;grid-template-columns:42px minmax(0,420px) 42px;gap:11px;align-items:center;justify-content:center;min-height:310px;padding:20px 12px}
+.mode-arrow{height:54px;border:1px solid #a6807e;border-bottom-width:3px;background:#251b2aee;color:var(--amber);font-size:21px;line-height:1;padding:0}
+.mode-arrow:hover{background:#704751}
+.mode-card{display:grid;justify-items:start;gap:10px;width:100%;min-height:229px;text-align:left;border:1px solid #ca9c85;border-bottom-width:4px;padding:18px 20px;background:#261c31f0;box-shadow:0 8px 24px #17121ade;color:var(--cream)}
+.mode-card:hover{background:#302339;border-color:#f9cb9b}
+.mode-card small,.mode-card em,.mode-index,.mode-rules small,.pilot-prompt-tag{font:600 11px var(--mono);color:#efbd93;letter-spacing:.10em}
+.mode-card strong{font-size:clamp(25px,4vw,43px);line-height:1.1}
+.mode-card span{line-height:1.5;color:#e0c6b3;overflow-wrap:anywhere}
+.mode-card b{background:var(--amber);color:var(--ink);padding:5px 9px;justify-self:start}
+.mode-index{grid-column:1/-1;margin:0;text-align:center;color:#ffe7cb;background:#241b2ca3;padding:6px}
+.mode-index span{margin-left:7px}
+.mode-rules{margin:0 0 10px;padding:16px}
+.mode-rules>div{max-width:660px;padding:13px 16px;background:#2a2134dc}
+.mode-rules h3{margin:4px 0;color:#ffe5c2;font-size:24px}
+#pilot-prompt{width:min(455px,calc(100vw - 32px));padding:19px;border:1px solid #e7b88e;border-bottom:4px solid #985e64;background:#281e31;color:#ffe5c6;box-shadow:0 14px 45px #100c18}
+#pilot-prompt::backdrop{background:#100c1bb8}
+#pilot-prompt-title{margin:7px 0;color:#ffdfb7}
+#pilot-prompt-body{white-space:pre-wrap;line-height:1.55;margin:9px 0 17px;overflow-wrap:anywhere}
+.pilot-prompt-tag{margin:0;color:#dfac89}
+#pilot-prompt footer{display:flex;justify-content:flex-end;gap:9px;flex-wrap:wrap}
+#pilot-prompt button{padding:8px 15px;min-height:36px}
+.prompt-danger{background:#f1ac93;color:#291c26;border:1px solid #ffc9b6}
+#pilot-notices{position:fixed;z-index:20;right:14px;bottom:20px;display:grid;width:min(310px,calc(100vw - 28px));gap:7px;pointer-events:none;margin:0;inset:auto 14px 20px auto;padding:0;border:0;background:transparent}
+.pilot-toast{padding:10px 14px;border:1px solid #98737a;border-left:4px solid #d99a75;background:#2b2033f7;color:#ffe4c0;box-shadow:0 5px 19px #15111bc0}
+.pilot-toast[data-tone=level],.pilot-toast[data-tone=good]{border-left-color:#acd9bb}
+.pilot-toast[data-tone=danger]{border-left-color:#e48d83}
+.pilot-toast small,.pilot-toast strong{display:block}.pilot-toast small{font:600 10px var(--mono);letter-spacing:.12em;color:#e6bd9e;margin-bottom:4px}
+.pilot-toast p{margin:4px 0 0;line-height:1.4}
+@media(max-width:570px){
+ .topbar .brand small{display:none}
+ #pilot-tools>button{min-height:32px;padding:4px 5px;gap:3px;font-size:11px}
+ #pilot-tools #pilot-name{padding:4px 5px;max-width:42vw}
+ #pilot-tools>button .item-art{height:16px;width:16px}
+ .mode-carousel{grid-template-columns:29px minmax(0,1fr) 29px;gap:6px;padding:10px 7px;min-height:235px}
+ .mode-card{padding:13px 10px;gap:8px;min-height:195px}
+ .mode-arrow{height:42px;font-size:15px}
+ .mode-rules{padding:8px}.mode-rules>div{padding:8px}
+ .currency-columns,.pilot-mailbox{grid-template-columns:1fr}
+ .mail-list{max-height:220px}
+}
+@media(max-width:475px){.topbar{padding-inline:10px;gap:7px}.topbar .brand{gap:6px}.topbar .brand b{font-size:14px}}
+@media(max-width:432px){.topbar .brand b{display:none}.topbar .brand svg{width:20px;height:20px}}
+@media(prefers-reduced-motion:reduce){.mode-card,.pilot-toast{transition:none}}

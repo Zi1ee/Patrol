@@ -8,6 +8,9 @@ const loadout=(()=>{
   const starter={aircraft:'sparrow',level:1,skin:'default',fitted:[],ammo:-1,missiles:-1,repairs:0};
   const skills={boost:['Thrust boost','推进强化'],shield:['Energy shield','紧急护盾'],rapid:['Rapid fire','速射'],
     agility:['Agility pulse','机动强化'],guidance:['Guidance pulse','追踪强化'],repair:['Quick repair','快速维修']};
+  const skillEffects={boost:['Briefly boosts cruise speed','短时提升巡航速度'],shield:['Restore 38 shield, up to 62','恢复 38 点护盾，最多 62 点'],
+    rapid:['Fire 28% faster for 5 seconds','5 秒内机炮射速提高 28%'],agility:['Turn 26% faster for 5 seconds','5 秒内转向提高 26%'],
+    guidance:['Enhance missile skill for 5 seconds','5 秒内强化导弹效果'],repair:['Restore 24 hull','恢复 24 点机体耐久']};
   const synergies={fire:{gunDamage:.13},armor:{hp:14,armor:.035},missile:{tracking:.10,missiles:3},
     agility:{turn:.085,speed:.04},repair:{regen:.15},energy:{cooldown:-4,shield:12}};
   const labels={hp:['Hull','生命'],armor:['Armor','护甲'],speed:['Speed','速度'],accel:['Acceleration','加速'],turn:['Turn rate','转向'],
@@ -19,13 +22,16 @@ const loadout=(()=>{
     const plane=patrolCatalog.aircraft[snapshot.aircraft]||patrolCatalog.aircraft.sparrow;
     const attributes={...base};
     for(const key of Object.keys(base)) if(typeof plane[key]==='number') attributes[key]=plane[key];
-    const level=clamp(snapshot.level||1,1,5)-1;
-    attributes.hp+=level*5;attributes.gunDamage+=level*.024;attributes.armor+=level*.009;attributes.speed+=level*.012;
+    const level=clamp(Math.trunc(Number(snapshot.level))||1,1,8)-1;
+    attributes.hp+=level*3;attributes.gunDamage+=level*.014;attributes.armor+=level*.005;attributes.speed+=level*.006;
     const addEffects=(mods,scale=1)=>{for(const key of Object.keys(mods)) if(key in base) attributes[key]+=mods[key]*scale;};
     const tags={};
     for(const item of [...new Set(snapshot.fitted||[])].slice(0,plane.slots)){
       const data=patrolCatalog.items[item];
-      if(data?.mods){addEffects(data.mods);tags[data.tag]=(tags[data.tag]||0)+1;}
+      if(data?.mods){
+        const gear=clamp(Math.trunc(Number(snapshot.gearLevels?.[item]))||1,1,10)-1;
+        addEffects(data.mods,1+gear*.025);tags[data.tag]=(tags[data.tag]||0)+1;
+      }
     }
     for(const [tag,count] of Object.entries(tags)) if(count>=2) addEffects(synergies[tag],count>=4?1.65:1);
     addEffects(temporary);
@@ -56,9 +62,9 @@ const loadout=(()=>{
   }
   function snapshot(stock){
     if(!stock) return starter;
-    const {active,aircraft,skin,fitted}=stock;
-    return {...starter,aircraft:active,level:aircraft[active],skin,fitted};
+    const {active,aircraft,skin,fitted,gearLevels}=stock;
+    return {...starter,aircraft:active,level:aircraft[active],skin,fitted,gearLevels};
   }
   const power=b=>Math.round((b.hp+b.shield*.45)/(1-b.armor)*2.6+120*b.gunRate*b.gunDamage+66*b.missileDamage*b.tracking+36*(b.speed+b.turn)+b.missiles*2);
-  return {power,skins,base,starter,combat,setup,skill,repair,snapshot,labels,skills,synergies};
+  return {power,skins,base,starter,combat,setup,skill,repair,snapshot,labels,skills,skillEffects,synergies};
 })();

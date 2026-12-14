@@ -42,8 +42,8 @@ const homeMenu=(()=>{
   }
   function key(e){
     if(!available()||reserved(e))return false;
-    // A focused pilot name owns its native Enter/Space activation.
-    if(e.target===$('#pilot-name')&&(e.code==='Enter'||e.code==='NumpadEnter'))return false;
+    // Focused top-bar buttons keep their native activation.
+    if(e.target?.closest?.('#pilot-tools button')&&(e.code==='Enter'||e.code==='NumpadEnter'))return false;
     const step={KeyW:-1,ArrowUp:-1,KeyS:1,ArrowDown:1}[e.code];
     if(!step&&e.code!=='Enter'&&e.code!=='NumpadEnter')return false;
     e.preventDefault();e.stopPropagation();
@@ -83,25 +83,20 @@ const homeMenu=(()=>{
     const home=game.phase==='menu',app=$('#app'),wasHome=app.classList.contains('home');
     app.classList.toggle('home',home);
     $('#brief-nav').hidden=!home;
-    const name=$('#pilot-name');
-    name.hidden=!home||!account.profile;
-    name.textContent=account.profile?.username||'';
-    name.title=word('Pilot profile','飞行员资料');
+    pilotHub.sync();
     if(!home)return;
     const previous=wasHome?id(entries[selected]):'launch',focus=nav.contains(document.activeElement);
     const p=account.profile,stock=account.inventory?.hangar,info=$('#pilot-card');
     info.hidden=!stock;
     if(stock){
       const plane=patrolCatalog.aircraft[stock.active];
-      info.innerHTML=itemArt.icon(stock.active)+'<b>'+esc(word(plane.name,plane.zh))+' · LV '+p.level+'</b>'+
-        '<span title="'+word('Coins','金币')+'">'+itemArt.icon('coins')+p.coins+'</span>'+
-        '<span title="'+word('Diamonds','钻石')+'">'+itemArt.icon('diamonds')+p.diamonds+'</span>';
+      info.innerHTML=itemArt.icon(stock.active)+'<b>'+esc(word(plane.name,plane.zh))+'</b>';
     }else info.replaceChildren();
     const rewards=account.pendingGoals().length;
     const row=(action,en,zh,style='subtle')=>button(action,word(en,zh),style);
     // Launch is the fixed first button. Keep the DOM and scroll order identical.
     $('#home-routes').innerHTML=row('lessons','Flight academy','飞行学院')+
-      (stock?row('hangar','Hangar','机库'):'')+
+      (stock?row('hangar','Hangar','机库')+row('account-warehouse','Warehouse','仓库')+row('shop','Shop','商店'):'')+
       (account.goals?button('achievements',word('Rewards','成就与任务')+(rewards?' · '+rewards:''),rewards?'ready-reward':'subtle'):'')+
       row('stats','Record','战绩')+
       row('controls','Guide','指南')+row('perspective','Starting view','起飞视角')+

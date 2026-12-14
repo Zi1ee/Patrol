@@ -27,6 +27,10 @@ class PlayerAccount {
     String avatar;
 
     long pilotXp;
+    long levelMail;
+    long readMail;
+    @Column(nullable = false, length = 2048)
+    String dailyShop = "{}";
     int coins;
     int diamonds;
     int parts;

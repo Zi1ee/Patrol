@@ -57,6 +57,10 @@ async function main(){
     await open();await sign('hangar_test',true);
     if(await page.evaluate(()=>ui.view==='lessons'))await cmd('back');
     await page.locator('#brief-nav [data-cmd=hangar]').click({timeout:8000});
+    assert.deepEqual(await page.locator('[data-aircraft]').evaluateAll(els=>els.map(el=>el.dataset.aircraft)),['sparrow']);
+    // In-memory visual catalog fixture, not an account purchase or persisted write.
+    const authored=await page.evaluate(()=>{const ids=Object.keys(patrolCatalog.aircraft);account.inventory.hangar.aircraft=Object.fromEntries(ids.map(id=>[id,1]));ui.redraw();return ids;});
+    fs.mkdirSync(dir,{recursive:true});
     const choices=await page.locator('[data-aircraft]').evaluateAll(els=>els.map(el=>el.dataset.aircraft));
     const previews=new Set(),models=new Set();
     for(const id of choices){
@@ -68,7 +72,7 @@ async function main(){
       if(id==='titan')await snap(models.size?'titan':'before');
     }
     console.log('Aircraft:',choices.length,'distinct right canvases:',previews.size,'ID matches:',models.size);
-    assert.equal(choices.length,8);assert.equal(previews.size,choices.length);assert.equal(models.size,choices.length);
+    assert.deepEqual(choices,authored);assert.equal(previews.size,choices.length);assert.equal(models.size,choices.length);
     const base=await shot();
     await click('[data-preview=right]');assert.notEqual((await shot())===base,true);
     await click('[data-preview=left]');assert((await shot())===base);
@@ -81,7 +85,7 @@ async function main(){
       paints.add(await shot());
       if(skin==='forest')await snap('forest');
     }
-    assert.equal(skins.length,6);assert.equal(paints.size,skins.length);
+    assert.equal(skins.length,1+await page.evaluate(()=>Object.keys(loadout.skins).length));assert.equal(paints.size,skins.length);
     await page.locator('#skin-picker').selectOption('default');assert((await shot())===base);
     await page.locator('[data-aircraft=phoenix]').click({timeout:8000});await snap('phoenix');
     await page.locator('[data-aircraft=titan]').click({timeout:8000});assert((await shot())===base);

@@ -1,13 +1,16 @@
 const patrolCatalog = {
   "aircraft": {
     "sparrow": {"name":"Sparrow","zh":"雀鹰","price":0,"slots":3,"hp":100,"armor":0.03,"skill":"boost","cooldown":22},
-    "falcon": {"name":"Falcon","zh":"猎隼","price":4200,"slots":3,"hp":91,"speed":1.19,"accel":1.29,"fuel":1.12,"skill":"boost","cooldown":17},
-    "guardian": {"name":"Guardian","zh":"守卫者","price":5300,"slots":4,"hp":126,"armor":0.16,"speed":0.91,"turn":0.88,"skill":"shield","cooldown":26},
-    "viper": {"name":"Viper","zh":"蝰蛇","price":6300,"slots":3,"hp":95,"gunRate":1.25,"gunDamage":1.11,"ammo":315,"missiles":10,"skill":"rapid","cooldown":21},
-    "phantom": {"name":"Phantom","zh":"幻影","price":8100,"slots":4,"hp":87,"turn":1.25,"speed":1.07,"radar":1.21,"skill":"agility","cooldown":19},
-    "tempest": {"name":"Tempest","zh":"风暴","price":10500,"slots":4,"hp":100,"gunRate":0.87,"missiles":22,"missileDamage":1.19,"tracking":1.24,"lock":1.17,"skill":"guidance","cooldown":25},
-    "phoenix": {"name":"Phoenix","zh":"凤凰","price":14600,"slots":4,"hp":105,"armor":0.07,"regen":0.16,"accel":0.95,"skill":"repair","cooldown":30},
-    "titan": {"name":"Titan","zh":"泰坦","price":19200,"slots":4,"hp":145,"armor":0.18,"speed":0.83,"turn":0.73,"accel":0.88,"gunDamage":1.26,"missileDamage":1.21,"skill":"shield","cooldown":30}
+    "falcon": {"name":"Falcon","zh":"猎隼","price":4200,"diamondPrice":48,"slots":3,"hp":91,"speed":1.19,"accel":1.29,"fuel":1.12,"skill":"boost","cooldown":17},
+    "guardian": {"name":"Guardian","zh":"守卫者","price":5300,"diamondPrice":57,"slots":4,"hp":126,"armor":0.16,"speed":0.91,"turn":0.88,"skill":"shield","cooldown":26},
+    "viper": {"name":"Viper","zh":"蝰蛇","price":6300,"diamondPrice":65,"slots":3,"hp":95,"gunRate":1.25,"gunDamage":1.11,"ammo":315,"missiles":10,"skill":"rapid","cooldown":21},
+    "phantom": {"name":"Phantom","zh":"幻影","price":8100,"diamondPrice":81,"slots":4,"hp":87,"turn":1.25,"speed":1.07,"radar":1.21,"skill":"agility","cooldown":19},
+    "tempest": {"name":"Tempest","zh":"风暴","price":10500,"diamondPrice":108,"slots":4,"hp":100,"gunRate":0.87,"missiles":22,"missileDamage":1.19,"tracking":1.24,"lock":1.17,"skill":"guidance","cooldown":25},
+    "phoenix": {"name":"Phoenix","zh":"凤凰","price":14600,"diamondPrice":135,"slots":4,"hp":105,"armor":0.07,"regen":0.16,"accel":0.95,"skill":"repair","cooldown":30},
+    "titan": {"name":"Titan","zh":"泰坦","price":19200,"diamondPrice":180,"slots":4,"hp":145,"armor":0.18,"speed":0.83,"turn":0.73,"accel":0.88,"gunDamage":1.26,"missileDamage":1.21,"skill":"shield","cooldown":30},
+    "kestrel": {"name":"Kestrel","zh":"红隼","price":9700,"diamondPrice":96,"slots":4,"hp":94,"armor":0.02,"speed":1.12,"accel":1.14,"turn":1.19,"skill":"agility","cooldown":23},
+    "manta": {"name":"Manta","zh":"星鳐","price":13200,"diamondPrice":122,"slots":4,"hp":119,"armor":0.11,"speed":0.94,"turn":1.02,"shield":10,"skill":"shield","cooldown":29},
+    "aurora": {"name":"Aurora","zh":"极光","price":16600,"diamondPrice":151,"slots":4,"hp":110,"armor":0.08,"speed":1.05,"turn":1.05,"regen":0.12,"fuel":1.17,"skill":"repair","cooldown":29}
   },
   "items": {
     "alloy": {"name":"Reinforced Alloy","zh":"强化合金","tier":1,"tag":"armor","price":650,"mods":{"hp":18}},
@@ -39,8 +42,8 @@ const patrolCatalog = {
     "cannon": {"name":"Cannon Rounds","zh":"机炮弹药","tier":1,"price":60,"pack":100},
     "missile": {"name":"Standard Missiles","zh":"标准导弹","tier":1,"price":110,"pack":4},
     "repairkit": {"name":"Repair Kit","zh":"维修组件","tier":1,"price":160,"pack":1},
-    "sand": {"name":"Sandstone","zh":"砂岩涂装","tier":1,"price":450,"skin":true},
-    "forest": {"name":"Evergreen","zh":"常青涂装","tier":2,"price":1050,"skin":true},
+    "sand": {"name":"Sandstone","zh":"砂岩涂装","tier":1,"price":8,"currency":"diamonds","skin":true},
+    "forest": {"name":"Evergreen","zh":"常青涂装","tier":2,"price":11,"currency":"diamonds","skin":true},
     "prism": {"name":"Prism","zh":"棱镜炫彩","tier":5,"price":30,"currency":"diamonds","skin":true},
     "sunrise": {"name":"Sunrise Livery","zh":"晨曦涂装","tier":3,"price":12,"currency":"diamonds","skin":true},
     "bluehour": {"name":"Blue Hour Livery","zh":"蓝调涂装","tier":4,"price":20,"currency":"diamonds","skin":true}
