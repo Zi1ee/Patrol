@@ -8,6 +8,9 @@ const replay=(()=>{
     return index<0?0:1<<index;
   };
   const queued=action=>{
+    // B now opens a paused dialog. Its former tap bit is free for the held
+    // extraction key in survival; the academy's B drill is not a formal run.
+    if(action==='extract')return queued('craft');
     if(action==='discard') return 1<<30;
     const index=tapped.indexOf(action);
     return index<0?bit(action):1<<(held.length+index);
@@ -18,6 +21,8 @@ const replay=(()=>{
   function capture(run){
     let frame=run.pendingCommands||0;
     for(const action of held) if(input.keys.has(options.keys[action])) frame|=bit(action);
+    if(run.config.mode==='survival'&&!run.breakHold&&input.keys.has(options.keys.extract))frame|=queued('extract');
+    run.breakHold=false;
     if(input.touchBoost) frame|=bit('boost');
     if(game.pointerGun) frame|=bit('cannon');
     frame|=(encode(input.x)<<20)|(encode(input.y)<<25);

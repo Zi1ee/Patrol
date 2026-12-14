@@ -113,7 +113,8 @@ class SurvivalApi {
             var attempt=attempt(player,id);
             if(attempt.settledAt!=null) return result(attempt);
             var outcome=proof.survival();
-            if(outcome==null||outcome.cargo()==null||outcome.cargo().size()>6||outcome.ammo()<0||outcome.missiles()<0||outcome.repairs()<0) {
+            if(outcome==null||outcome.cargo()==null||(outcome.capacity()!=10&&outcome.capacity()!=14&&outcome.capacity()!=18)
+                    ||outcome.cargo().size()>outcome.capacity()||outcome.ammo()<0||outcome.missiles()<0||outcome.repairs()<0) {
                 throw new CampaignApi.Rejected(HttpStatus.UNPROCESSABLE_ENTITY,"invalid_trace");
             }
             var issued=inventory.decode(attempt.loadout);
@@ -122,7 +123,7 @@ class SurvivalApi {
             boolean repeatTraining=proof.kills()==0&&attempts.existsByPlayerIdAndLevelNumberAndTicksGreaterThan(player,0,0);
             for(var entry:outcome.cargo().entrySet()){
                 String item=entry.getKey();int amount=entry.getValue();
-                if(amount<1||amount>6||count+amount>6) throw new CampaignApi.Rejected(HttpStatus.UNPROCESSABLE_ENTITY,"invalid_trace");
+                if(amount<1||amount>outcome.capacity()||count+amount>outcome.capacity()) throw new CampaignApi.Rejected(HttpStatus.UNPROCESSABLE_ENTITY,"invalid_trace");
                 count+=amount;
                 if(item.equals("parts")){
                     if(!repeatTraining) account.parts+=outcome.extracted()?amount:Math.min(2,amount);

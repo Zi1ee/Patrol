@@ -54,7 +54,7 @@ class CampaignApi {
         byte[] body=request.getInputStream().readNBytes(maxBody+1);
         if(body.length>maxBody) throw new Rejected(HttpStatus.PAYLOAD_TOO_LARGE,"invalid_trace");
         List<List<Integer>> frames=new ArrayList<>();
-        int ticks=0;
+        int ticks=0,orders=0;
         try {
             var trace=json.readTree(body);
             if(trace==null||!trace.isArray()||trace.isEmpty()) throw new Rejected(HttpStatus.BAD_REQUEST,"invalid_trace");
@@ -62,12 +62,18 @@ class CampaignApi {
                 if(!entry.isArray()||entry.size()!=2||!entry.get(0).isIntegralNumber()||!entry.get(0).canConvertToInt()||
                         !entry.get(1).isIntegralNumber()||!entry.get(1).canConvertToInt()) throw new Rejected(HttpStatus.BAD_REQUEST,"invalid_trace");
                 int frame=entry.get(0).asInt(),count=entry.get(1).asInt();
+                // Paused orders do not advance time. The verifier recomputes
+                // each slot, recipe, credit cost and cap in submission order.
+                if(count==0&&attempt.levelNumber==0&&frame>=-279&&frame<0&&++orders<=192){
+                    frames.add(List.of(frame,0));continue;
+                }
                 if(frame<0||(frame>>>20&31)>30||(frame>>>25&31)>30||count<1||count>maxTicks-ticks) {
                     throw new Rejected(HttpStatus.BAD_REQUEST,"invalid_trace");
                 }
                 ticks+=count;frames.add(List.of(frame,count));
             }
         } catch(JsonProcessingException error) { throw new Rejected(HttpStatus.BAD_REQUEST,"invalid_trace"); }
+        if(ticks==0) throw new Rejected(HttpStatus.BAD_REQUEST,"invalid_trace");
         if(ticks>60*(age.toSeconds()+2)) throw new Rejected(HttpStatus.CONFLICT,"trace_too_fast");
         var verified=verifier.verify(attempt,frames);
         if(!verified.valid()||verified.frames()!=ticks||verified.stars()<0||verified.stars()>3||

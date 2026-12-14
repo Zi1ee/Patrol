@@ -1,16 +1,24 @@
-# Patrol 3.0 · Air Combat & Survival（预览版 4）
+# Patrol 3.0 · Air Combat & Survival（预览版 5）
 
-> **[下载 Windows x64 便携版 ZIP](https://github.com/Zi1ee/Patrol/releases/download/v3.0.0-preview.4/Patrol-3.0.0-preview.4-windows-x64.zip)** · [版本说明与校验值](https://github.com/Zi1ee/Patrol/releases/tag/v3.0.0-preview.4)
+> **[下载 Windows x64 便携版 ZIP](https://github.com/Zi1ee/Patrol/releases/download/v3.0.0-preview.5/Patrol-3.0.0-preview.5-windows-x64.zip)** · [版本说明与校验值](https://github.com/Zi1ee/Patrol/releases/tag/v3.0.0-preview.5)
 >
 > 电脑需安装 Edge 或 Chrome。完整解压，进入 `Patrol-3` 文件夹，双击 **Patrol 3.exe**。首次进入请注册本机飞行员，进度保存在当前 Windows 用户下，不会跨电脑同步。
 
-**新版检查**：启动桌面版时会检查同频道新版本，也可在「设置 → 更新」手动检查。发现新版时，首页会提示你打开官方发布页。ZIP 版不会自动安装或在飞行中弹窗。更新时先退出旧版，将新包解压到另一个文件夹，再用原账号登录。
+**老玩家升级**：预览版 4 可在首页或「设置 → 更新」找到新版；预览版 3 及更早请直接用上面的下载链接。退出旧游戏，将新包完整解压到另一个目录，在同一个 Windows 用户下用原本的游戏账号登录。确认进度正常再清理旧程序。ZIP 版不自动安装，存档不需要搬动。
 
 用 **W / S** 或鼠标滚轮在左下角菜单中选择，按 **Enter** 或点击确认。首次游玩可先进入「飞行学院」。声音默认关闭，可在菜单的「声音」中打开；点击右上角用户名查看飞行员资料。
 
 在「机库」把已拥有的战机设为出战。8 架战机在飞行中有各自的外形与原色，应用涂装后仍保留机型轮廓。飞行学院和生存模式的免费新手配置使用雀鹰。
 
-![黄昏湖区（早期预览版画面）](docs/screenshots/3.0/lobby.png)
+## 本版重点：生存夺宝
+
+- **B 暂停开仓。** 仓库从 10 格可扩到 14、18 格，可选中物品强化、合成或丢弃。拾取装备时会提示配方及缺少的材料。
+- **中期成长与补给。** 调整敌机密度，每个前期阶段提供转向、耐久和补给。暂停可用局内积分买弹药和维修血包（H 使用），不扣账户金币。
+- **追踪弹与撤离。** Tab 选中敌机，J 使用追踪弹，范围内无遮挡即可命中，无需等待锁定。进入绿色 EXIT 后长按 Q **2.5 秒**，右上角显示读条。受伤不打断；松开或离开重置，被击毁不能撤离。
+
+![Preview 5：生存模式的局内仓库与配件合成](docs/screenshots/3.0/preview5-warehouse.png)
+
+![Preview 5：绿色 EXIT 内的撤离读条](docs/screenshots/3.0/preview5-exit.png)
 
 从源码启动请先准备 JDK、Maven、Node.js 和 Edge 或 Chrome，再双击 `Start-Patrol-3.cmd`。改动源码后双击 `Build-Patrol-3.cmd`。仅练习可执行 `npm run build` 后打开 `dist/Patrol-3.html`。
 

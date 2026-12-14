@@ -76,6 +76,7 @@ async function main(){
       await start({mode:'training',lesson,singleLesson:true});
       const status=await page.evaluate(command=>{
         for(let i=0;i<420&&game.playing;i++){
+          if(i===1&&game.run.training===22) game.perform('extract');
           if(i===1&&command==='photo') game.command(command);
           if(i===(command==='craft'?163:13)&&command) game.command(command);
           flightTick();
@@ -87,7 +88,7 @@ async function main(){
     const replayStates=[];
     for(const seed of [2855,5924,2855]){
       await start({mode:'survival',formal:true,insured:true,seed,difficulty:'easy'});
-      const data=await tick([[[],1600]]);
+      const data=await tick([[['extract'],1600]]);
       assert.ok(data.won,JSON.stringify(data));
       replayStates.push(await page.evaluate(()=>[Array.from(terrainData.slice(42,70)),ship.p,survival.result(game.run)]));
     }
@@ -96,7 +97,7 @@ async function main(){
     await start({mode:'survival',formal:true,seed:634});
     const field=await page.evaluate(()=>{
       const r=game.run,s=r.expedition;
-      for(let i=0;i<9;i++) survival.kill(r,{p:ship.p,params:{threat:0},team:'enemy'});
+      for(let i=0;i<12;i++) survival.kill(r,{p:ship.p,params:{threat:0},team:'enemy'});
       r.kills=2;survival.tick(r,1/60);
       const bag=s.cargo.length,before=survival.choiceNames(s).length;
       survival.action(r,'upgrade1');
@@ -106,11 +107,11 @@ async function main(){
       s.cargo=['parts','parts','parts','bastion'];
       return [bag,before,s.upgrades,hold,survival.result(r).cargo];
     });
-    assert.deepEqual(field,[6,3,1,0,{parts:2}]);
+    assert.deepEqual(field,[10,3,1,0,{parts:2}]);
     await start({mode:'free'});
     assert.equal(await page.evaluate(()=>game.run.build.hp===100&&!game.run.expedition&&gl.getError()===0),true);
     assert.deepEqual(errors,[]);
-    console.log('New lessons, seeded extraction, cargo limit, field improvement, damage interruption and safety pocket passed.');
+    console.log('New lessons, seeded extraction, cargo limit, field improvement, release interruption and safety pocket passed.');
   }finally{await browser.close();}
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

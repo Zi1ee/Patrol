@@ -1,6 +1,9 @@
 'use strict';
 const survival=(()=>{
-  const rules={limit:360,firstDrop:6,earliestExit:19,hold:2.6,cargo:6,near:26,hostiles:6};
+  const rules={limit:360,firstDrop:6,earliestExit:19,hold:2.5,cargo:10,maxCargo:18,near:26,hostiles:4};
+  // Opening crates teach a real recipe before the first exit. Later crates rotate.
+  const opening=['parts','firechip','feeder'];
+  const pressure=[2,2,3,3,4],spacing=[17,17,16,15,12];
   const traits=[['light',.69,1.02,0],['swift',.81,1.29,0],['heavy',1.27,.78,.17],['elite',1.60,1.17,.19],['boss',2.65,.91,.24]];
   const pools=[['parts','alloy','firechip'],['parts','radarchip','feeder','thruster'],['parts','shield','overclock','bastion'],['parts','renewal','barrier','vector']];
   const supplyPool=['repairkit','cannon','missile','alloy','firechip','parts','plate','feeder','cell','tracker','rack','thruster','steering','rounds','bumper','repair'];
@@ -14,6 +17,9 @@ const survival=(()=>{
   function start(run){
     run.expedition={cargo:[],drops:[],exit:null,hold:0,stage:0,spawnAt:run.config.insured?29:8,supplyAt:rules.firstDrop,choices:[],upgrades:0,temporary:{},crafts:0,
       threats:0,extracted:false,nextChoice:2,readout:'',noteTime:-90};
+    if(run.config.mode==='survival'){
+      fieldBay.init(run);run.expedition.nextChoice=1;
+    }
     run.wave=1;
   }
   function exercise(run,id){
@@ -41,11 +47,13 @@ const survival=(()=>{
   function kill(run,actor){
     const s=run.expedition;
     if(!s||actor.team!=='enemy'||actor.ground) return;
+    if(!s.exercise)s.credits+=30;
     const tier=Math.min(pools.length-1,actor.params.threat||0),pool=pools[tier];
     const item=pool[Math.floor(game.random()*pool.length)];
     drop(run,item,actor.p,item==='parts'?2+tier:1);
   }
   function applyBuild(run){
+    if(fieldBay.enabled(run)){fieldBay.rebuild(run);return;}
     const s=run.expedition, old=run.build;
     run.build=loadout.combat(run.loadout,s.temporary);
     ship.maxHp=run.build.hp;
@@ -55,6 +63,9 @@ const survival=(()=>{
   function action(run,action){
     const s=run.expedition;
     if(!s) return;
+    // The academy retains its direct B/J drills. In Survival only confirmed
+    // warehouse orders may consume, enhance or discard items.
+    if(!s.exercise&&(action==='craft'||action==='discard'))return;
     if(action==='discard'){
       const item=s.cargo.shift();
       if(item) game.notify(['DISCARDED '+lootName(item),'已丢弃 '+lootName(item)],1);
@@ -83,7 +94,7 @@ const survival=(()=>{
     const degrees=(game.random()-.5)*(s.stage>=2?4.5:1.6);
     const range=155+game.random()*60,yaw=ship.yaw+degrees;
     const p=add(ship.p,mul(frameAxes(yaw,0,0).f,range));
-    const challenge=Math.min(.25,s.upgrades*.025+run.kills*.008);
+    const challenge=Math.min(.15,s.upgrades*.01+run.kills*.004);
     game.createActor('enemy',game.safePoint(p[0],p[1]+7,p[2]),{title:role.toUpperCase()+' '+(++s.threats),
       yaw:yaw+Math.PI,hp:70*hp*(1+challenge),turn,armor,threat:tier});
     if(tier>=3) game.notify(['ELITE CONTACT','精英敌机接近'],2.2,'danger');
@@ -92,22 +103,24 @@ const survival=(()=>{
     const s=run.expedition;
     if(!s.exercise&&run.time>=rules.limit){game.finish(false,['Extraction window expired','撤离窗口已关闭']);return;}
     if(!s.exercise){
+      fieldBay.retain(run);
       const next=Math.min(4,Math.floor(run.time/58));
       if(next>s.stage){
+        fieldBay.resupply(run);
         s.weather=['clear','fog','rain','storm','cycle'][next];
         drop(run,['fuelcache','shieldcache','surge','repairkit'][next-1],ahead(108,12));
         if(stageCargo[next]) drop(run,stageCargo[next],ahead(155,-45));
-        game.notify(['RISK '+(next+1)+' · SUPPLY SIGNAL','危险等级 '+(next+1)+' · 发现补给信号'],2);
+        game.notify(['STAGE '+(next+1)+' · TURN + SUPPLIES','阶段 '+(next+1)+' · 转向提升，弹药与血包已补给'],3,'team');
       }
       s.stage=next;run.wave=s.stage+1;
     }
-    if(run.time>=s.spawnAt&&game.enemies().length<Math.min(rules.hostiles,s.stage+2)){
-      spawn(run);s.spawnAt=run.time+Math.max(5,16-s.stage*2);
+    if(run.time>=s.spawnAt&&game.enemies().length<pressure[s.stage]){
+      spawn(run);s.spawnAt=run.time+spacing[s.stage];
     }
     if(run.time>=s.supplyAt){
-      const item=s.supplyAt===rules.firstDrop?'parts':supplyPool[Math.floor(game.random()*supplyPool.length)];
-      drop(run,item,ahead(76,s.supplyAt===rules.firstDrop?0:(game.random()-.5)*48),item==='parts'?2:1);
-      s.supplyAt=run.time+38;
+      const first=opening[s.delivery++],item=first||supplyPool[Math.floor(game.random()*supplyPool.length)];
+      drop(run,item,ahead(76,first?0:(game.random()-.5)*38),item==='parts'?2:1);
+      s.supplyAt=run.time+(s.delivery<opening.length?4:15);
     }
     for(const cache of s.drops) if(cache.active){
       if(run.time>cache.expires){cache.active=false;continue;}
@@ -119,11 +132,19 @@ const survival=(()=>{
       else if(cache.item==='missile') run.reserve=Math.min(run.build.missiles,run.reserve+3);
       else if(cache.item==='repairkit') run.repairs=Math.min(4,run.repairs+1);
       else{
-        if(s.cargo.length>=rules.cargo){
-          if(run.time-s.noteTime>=3){game.notify(['CARGO FULL','货舱已满'],1);s.noteTime=run.time;}
+        const free=(s.capacity||rules.cargo)-s.cargo.length;
+        if(free<=0){
+          if(run.time-s.noteTime>=3){
+            const key=formatKey(options.keys.craft);
+            game.notify(['CARGO FULL · '+key+' MANAGE','仓库已满 · '+key+' 整理或扩容'],2);s.noteTime=run.time;
+          }
           continue;
         }
-        for(let n=0;n<cache.count&&s.cargo.length<rules.cargo;n++) s.cargo.push(cache.item);
+        const picked=Math.min(free,cache.count);
+        if(s.exercise){for(let n=0;n<picked;n++)s.cargo.push(cache.item);}
+        else fieldBay.pickup(run,cache.item,picked);
+        cache.count-=picked;
+        if(cache.count>0)continue;
       }
       cache.active=false;game.notify(['PICKED UP '+lootName(cache.item),'已拾取 '+lootName(cache.item)],1.6,'team');game.playCue('select');
     }
@@ -138,29 +159,31 @@ const survival=(()=>{
       game.notify(['EXTRACTION OPEN','撤离点已开启'],2.3,'team');
     }
     if(s.exit&&!s.exercise&&run.time>(s.exit.closes||Infinity)){
-      s.exit.active=false;s.exit=null;s.hold=0;s.reopenAt=run.time+15;
+      s.exit.active=false;s.exit=null;s.inExit=false;s.hold=0;s.reopenAt=run.time+15;
       game.notify(['NEXT EXIT IN 15 S','下一处撤离点将在 15 秒后开放'],2.2);
     }
     if(s.exit){
-      const near=length(sub(s.exit.p,ship.p))<s.exit.radius;
-      const clean=run.time-(run.lastDamage??-99)>2;
-      if(near&&clean) s.hold+=dt;else s.hold=0;
+      const near=ship.alive&&s.exit.active&&length(sub(s.exit.p,ship.p))<s.exit.radius;
+      const held=run.config.formal?Boolean(run.commandFrame&replay.queued('extract')):input.keys.has(options.keys.extract);
+      s.inExit=near;
+      s.hold=near&&held?Math.min(rules.hold,s.hold+dt):0;
+      if(s.hold>rules.hold-1e-8)s.hold=rules.hold;
       const distance=Math.round(length(sub(s.exit.p,ship.p))*FEET_PER_UNIT*.3048);
-      s.readout=near?textFor('Extracting ','正在撤离 ')+s.hold.toFixed(1)+' / '+rules.hold+' s':textFor('Extraction ','撤离点 ')+distance+' m';
-      if(!s.exercise){
-        if(near&&!clean) s.readout=textFor('Interrupted · evade fire','撤离中断 · 规避攻击');
-        s.readout+=' · '+Math.ceil(s.exit.closes-run.time)+' s';
-      }
-      if(s.hold>=rules.hold){s.extracted=true;if(!s.exercise) game.finish(true,['Extraction complete','成功撤离']);}
+      const key=formatKey(options.keys.extract);
+      s.readout=near?textFor('In EXIT · closes in ','已进入 EXIT · 剩余 '):
+        textFor('EXIT ','撤离点 ')+distance+' m · '+textFor('Hold ','长按 ')+key+' · ';
+      if(!s.exercise)s.readout+=Math.ceil(s.exit.closes-run.time)+' s';
+      if(near&&s.hold>=rules.hold){s.extracted=true;if(!s.exercise)game.finish(true,['Extraction complete','成功撤离']);}
      }else s.readout=s.reopenAt?textFor('Next gate in ','下一撤离点 ')+Math.ceil(s.reopenAt-run.time)+' s':
       s.cargo.length||run.kills?textFor('Gate opens in ','撤离点将在 ')+Math.max(0,Math.ceil(rules.earliestExit-run.time))+' s':
       textFor('Collect cargo to open extraction','收集战利品以开启撤离');
   }
   function result(run){
     const s=run.expedition,cargo=s.extracted?s.cargo:s.cargo.filter(id=>id==='parts').slice(0,2);
-    return {extracted:s.extracted,cargo:cargo.reduce((all,id)=>(all[id]=(all[id]||0)+1,all),{}),
-      ammo:Math.floor(run.ammo),missiles:Math.floor(run.reserve),repairs:run.repairs,crafts:s.crafts};
+    const carried=s.carry||{ammo:run.ammo,reserve:run.reserve,repairs:run.repairs};
+    return {extracted:s.extracted,capacity:s.capacity||rules.cargo,cargo:cargo.reduce((all,id)=>(all[id]=(all[id]||0)+1,all),{}),
+      ammo:Math.floor(carried.ammo),missiles:Math.floor(carried.reserve),repairs:carried.repairs,crafts:s.crafts};
   }
   const choiceNames=s=>s.choices.map(choice=>textFor(...upgrades[choice.id].slice(0,2)));
-  return {rules,supplies,upgrades,pools,traits,supplyPool,stageCargo,start,exercise,kill,tick,action,result,choiceNames,lootName};
+  return {rules,supplies,upgrades,pools,traits,supplyPool,stageCargo,opening,start,exercise,kill,tick,action,result,choiceNames,lootName};
 })();

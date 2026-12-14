@@ -24,7 +24,7 @@ const tutorial=(()=>{
     lesson('repair',['Repair','维修组件'],['Use the supplied repair kit to restore hull.','使用训练提供的维修组件恢复生命。'],['repair'],s=>Number(s.repaired),[['repair',1.4]]),
     lesson('loot',['Collect salvage','拾取战利品'],['Fly through the purple salvage marker to pick up the parts.','飞近紫色战利品标记并拾取装备零件。'],[],s=>Number(s.collected),[['',3.3]]),
     lesson('craft',['Craft equipment','装备合成'],['Collect alloy and armor plate, then craft the Bastion System.','拾取强化合金和装甲板，然后合成重装防御系统。'],['craft'],s=>s.crafted?1:s.cargoCount/3,[['',3],['craft',1]]),
-    lesson('extract',['Extraction','携带战利品撤离'],['Stay in the green zone until its extraction timer completes.','携带训练货物，进入绿色撤离区并保持到倒计时完成。'],[],s=>s.extraction,[['',6.2]]),
+    lesson('extract',['Extraction','携带战利品撤离'],['Hold the extraction key in the green EXIT for 2.5 seconds. Releasing or leaving resets the bar.','在绿色 EXIT 区内持续按住撤离键 2.5 秒。松开或离开会清空进度，受伤不打断。'],['extract'],s=>s.extraction,[['extract',6.2]]),
     lesson('upgrade',['Field upgrade','局内强化'],['Choose one of the three field bonuses.','从三种随机强化中选一种，局内生效。'],['upgrade1','upgrade2','upgrade3'],s=>Number(s.upgraded),[['',1],['upgrade1',1.5]]),
     lesson('discard',['Make room','清理货舱'],['Drop the first item in the training hold.','丢弃货舱第一件训练物资。'],['discard'],s=>Number(s.discarded),[['',1],['discard',1]])
   ];

@@ -22,7 +22,7 @@ const flightDeck=(()=>{
       if(starting.items[id])lines.push(word('Starter inventory ×'+starting.items[id]+' (once).','新账号初始赠送 ×'+starting.items[id]+'，仅一次。'));
     }
     const field=[];
-    if(id==='parts')field.push(word('first supply','首批补给'));
+    if(survival.opening.includes(id))field.push(word('opening supply','开局补给'));
     if(survival.supplyPool.includes(id))field.push(word('random supply','后续随机补给'));
     const stages=survival.stageCargo.flatMap((key,i)=>key===id?[i+1]:[]);
     if(stages.length)field.push(word('risk '+stages.join('/')+' drop','危险等级 '+stages.join('/')+' 补给'));
@@ -81,11 +81,23 @@ const flightDeck=(()=>{
       '<div>'+list.map(([id,title])=>'<span>'+icon(id)+esc(title)+'</span>').join('')+'</div></details>';
   }
   function cargo(element,s,esc){
-    const code=[options.language,s.cargo.join(','),s.choices.map(c=>c.id).join(','),
-      ...['upgrade1','upgrade2','upgrade3','discard','craft'].map(k=>options.keys[k])].join('|');
+    const field=!s.exercise,tip=field&&game.run.time<s.hintUntil?s.hint:'';
+    const code=[options.language,s.capacity,s.credits,s.stars,tip,s.cargo.join(','),s.choices.map(c=>c.id).join(','),
+      ...['upgrade1','upgrade2','upgrade3','discard','craft','target'].map(k=>options.keys[k])].join('|');
     if(element.dataset.manifest===code)return;
     element.dataset.manifest=code;
     const key=id=>'<kbd>'+esc(formatKey(options.keys[id]))+'</kbd>';
+    if(field){
+      const available=fieldBay.ready(s);
+      const note=available.length?word('Ready: ','可合成：')+available.map(name).join(' / '):tip;
+      element.innerHTML='<div class="manifest">'+key('craft')+word(' Cargo ',' 仓库 ')+s.cargo.length+'/'+s.capacity+
+        ' · '+s.credits+word(' CR',' 分')+'</div>'+
+        '<div class="bay-icons">'+s.cargo.slice(0,6).map(id=>icon(id)).join('')+(s.cargo.length>6?' +'+(s.cargo.length-6):'')+'</div>'+
+        (note?'<div class="bay-tip">'+esc(note)+'</div>':'')+
+        '<div class="bay-stars">'+key('target')+' → '+key('discard')+word(' Star ×',' 追踪弹 ×')+s.stars+word(' · Instant',' · 免锁定')+'</div>'+
+        survival.choiceNames(s).map((text,i)=>'<div class="choice">'+icon('upgrade'+s.choices[i].id)+key('upgrade'+(i+1))+' '+esc(text)+'</div>').join('');
+      return;
+    }
     element.innerHTML='<div class="manifest">'+word('Cargo ','货舱 ')+s.cargo.length+'/'+survival.rules.cargo+
       s.cargo.map(id=>icon(id)).join('')+'</div>'+
       (s.cargo.length?'<div class="cargo-line">'+esc(s.cargo.map(name).join(' / '))+'</div>'+

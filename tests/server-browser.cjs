@@ -115,8 +115,10 @@ async function main(){
     await page.locator('[data-cmd=survival-prep]').click();
     await page.locator('[data-cmd=survival-launch]').click();
     await waitFor(()=>game.playing&&game.run.expedition);
+    await page.keyboard.down('q');
     await waitFor(()=>game.phase==='end'&&!!game.run.settlement,65000);
     await waitFor(()=>!game.run.settling);
+    await page.keyboard.up('q');
     await shot('extraction');
     const expedition=await page.evaluate(()=>game.run.settlement);
     assert.equal(expedition.level,0);

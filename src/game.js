@@ -19,7 +19,16 @@ const game=(()=>{
       damageClock:0,fuel:100,throttle:.5,gear:0,gearDown:false,radius:4.2});
     engineSlots.fill(0);syncRack();
   }
+  function resetExit(){
+    const s=api.run?.expedition;
+    if(s?.hold&&!s.extracted){
+      s.hold=0;
+      // A release and repress between two ticks must still break a continuous hold.
+      if(api.run.config.formal)api.run.breakHold=true;
+    }
+  }
   function clearInput(){
+    resetExit();
     input.touchBoost=false;input.touchId=null;input.keys.clear();
     input.x=input.y=input.axisX=input.axisY=0;input.u=input.v=.5;
     api.pointerGun=false;api.touchOrigin=null;api.looking=false;
@@ -322,11 +331,26 @@ const game=(()=>{
     r.target=roster[(roster.indexOf(r.target)+1)%roster.length]||null;r.lock=0;r.lockConfirmed=false;
     if(r.target) playCue('select');
   }
+  // A survival-only arcade card uses the existing selected opponent and hit
+  // event. No new projectile simulation or changes to ordinary flight modes.
+  const inPlay=(r,a)=>a?.alive&&a.team==='enemy'&&distance(a.p,ship.p)<305*r.build.lock&&visibleLine(ship.p,a.p);
+  function starCard(r){
+    const s=r.expedition,a=r.target;
+    if(!weaponsAllowed())return;
+    if(s.stars<1){notify(['NO STAR CHARGES · VISIT CARGO','追踪弹用完了 · 可在仓库补给']);return;}
+    if(!inPlay(r,a)){
+      const key=formatKey(options.keys.target);
+      notify(a?.alive?['OUT OF REACH','超出范围或有遮挡']:['SELECT AN OPPONENT · '+key,'请先按 '+key+' 选择敌机']);
+      return;
+    }
+    s.stars--;r.shots++;r.usedMissile=true;playCue('select');
+    hurt(a,WEAPONS.missile.damage*r.build.missileDamage,true,a.p,'missile');
+  }
   function updateLock(dt){
     const r=api.run, a=r.target;
     if(!a?.alive){r.target=null;r.lock=0;r.lockConfirmed=false;return;}
     const d=sub(a.p,ship.p),dir=frameAxes(ship.yaw,ship.pitch,0).f;
-    const valid=length(d)<305*r.build.lock && dot(normalize(d),dir)>.76 && visibleLine(ship.p,a.p);
+    const valid=dot(normalize(d),dir)>.76 && inPlay(r,a);
     r.lock=clamp(r.lock+dt*(valid?1.05*r.profile.assist:-.86),0,1);
     if(r.lock===1&&!r.lockConfirmed){r.lockConfirmed=true;playCue('lock');emit('lock',a);}
     if(r.lock<.83) r.lockConfirmed=false;
@@ -622,7 +646,7 @@ const game=(()=>{
   function applyFormalFrame(recorded){
     const run=api.run,frame=recorded??replay.capture(run);
     run.commandFrame=frame;
-    for(const action of replay.tapped) if(frame&replay.queued(action)) applyCommand(action);
+    for(const action of replay.tapped) if(action!=='craft'&&(frame&replay.queued(action))) applyCommand(action);
   }
   function beforeStep(dt){
     if(!api.playing) return;
@@ -752,7 +776,11 @@ const game=(()=>{
       case 'gear':ship.gearDown=!ship.gearDown;break;
       case 'skill':loadout.skill(api.run);break;
       case 'repair':loadout.repair(api.run);break;
-      case 'upgrade1':case 'upgrade2':case 'upgrade3':case 'discard':case 'craft':survival.action(api.run,action);break;
+      case 'discard':
+        if(fieldBay.enabled(api.run)) starCard(api.run);
+        else survival.action(api.run,action);
+        break;
+      case 'upgrade1':case 'upgrade2':case 'upgrade3':case 'craft':survival.action(api.run,action);break;
       case 'photo':if(api.run.config.mode==='free'||tutorial.steps[api.run.training]?.id==='photo'&&api.run.practice){api.run.photo=!api.run.photo;ui.refresh();}break;
     }
     tutorial.action(api.run,action);
@@ -765,11 +793,20 @@ const game=(()=>{
   }
   function startInput(action,code,gesture){
     if(action==='pause'){togglePause(gesture);return;}
+    if(action==='craft'&&fieldBay.enabled(api.run)&&ship.alive){
+      if(api.playing)togglePause();
+      if(api.phase==='paused'){
+        if(ui.view==='pause')ui.open('warehouse');
+        else if(ui.view==='warehouse')togglePause(gesture);
+      }
+      return;
+    }
     if(input.keys.has(code)) return;
     input.keys.add(code);
     command(action);
   }
   function releaseInput(code){
+    if(code===options.keys.extract)resetExit();
     input.keys.delete(code);
     if(code===options.keys.look){api.looking=false;lookX=lookY=0;}
   }
@@ -785,6 +822,9 @@ const game=(()=>{
     window.addEventListener('keydown',e=>{
       if(ui.rebind(e,e.code)) return;
       const action=actionFor(e.code);
+      if(action==='craft'&&api.phase==='paused'&&fieldBay.enabled(api.run)&&['pause','warehouse'].includes(ui.view)){
+        e.preventDefault();if(!e.repeat)startInput(action,e.code,e);return;
+      }
       if(action==='pause'&&(api.playing||api.phase==='paused'&&ui.view==='pause')){
         e.preventDefault();
         if(!e.repeat && (api.playing||e.code!=='Escape'||performance.now()-automaticPauseAt>230)) startInput(action,e.code,e);

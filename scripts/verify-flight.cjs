@@ -27,7 +27,13 @@ async function main(){
     const result=await page.evaluate(trace=>{
       let frames=0;
       for(const [frame,count] of trace){
-        if(!replay.valid(frame)) return {valid:false};
+        // Requote each zero-time order against the trusted simulation. The
+        // request cannot specify a balance, cost or inventory outcome.
+        if(count===0){
+          if(!fieldBay.replayCommand(game.run,frame))return {valid:false};
+          continue;
+        }
+        if(!replay.valid(frame)||!Number.isInteger(count)||count<1)return {valid:false};
         for(let n=0;n<count;n++){
           if(!game.playing) return {valid:false};
           flightTick(frame);frames++;

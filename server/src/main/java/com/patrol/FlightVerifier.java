@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component;
 @Component
 class FlightVerifier {
     record Flight(int level,int seed,boolean insured,String build,InventoryApi.Loadout loadout,List<List<Integer>> trace) { }
-    record Rescue(boolean extracted,Map<String,Integer> cargo,int ammo,int missiles,int repairs,int crafts) { }
+    record Rescue(boolean extracted,int capacity,Map<String,Integer> cargo,int ammo,int missiles,int repairs,int crafts) { }
     record Result(boolean valid,int stars,int kills,int frames,int damage,int taken,int shots,Map<String,Integer> metrics,Rescue survival) { }
     private final Path root;
     private final ObjectMapper json;
