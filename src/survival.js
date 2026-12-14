@@ -47,7 +47,7 @@ const survival=(()=>{
   function kill(run,actor){
     const s=run.expedition;
     if(!s||actor.team!=='enemy'||actor.ground) return;
-    if(!s.exercise)s.credits+=30;
+    if(!s.exercise)s.credits+=fieldBay.budget(s.stage).kill;
     const tier=Math.min(pools.length-1,actor.params.threat||0),pool=pools[tier];
     const item=pool[Math.floor(game.random()*pool.length)];
     drop(run,item,actor.p,item==='parts'?2+tier:1);
@@ -90,8 +90,8 @@ const survival=(()=>{
   // Pure fictional progression; no random draws or jumps to existing actors.
   const enemyLevel=(seconds,chapter=0)=>clamp(1+Math.floor(Math.max(0,seconds)/(chapter?90:27))+
     Math.floor(Math.max(0,chapter-1)/3),1,14);
-  const enemyDurability=level=>1+(clamp(level,1,14)-1)*.045;
-  const enemyPressure=level=>1+(clamp(level,1,14)-1)*.022;
+  const enemyDurability=level=>1+loadout.effectiveSteps(clamp(level,1,14)-1)*.045;
+  const enemyPressure=level=>1+loadout.effectiveSteps(clamp(level,1,14)-1)*.022;
   function spawn(run){
     const s=run.expedition;
     const tier=s.stage>=4&&s.threats%6===0?4:Math.min(3,Math.floor(game.random()*(s.stage+1)));
@@ -112,7 +112,7 @@ const survival=(()=>{
       fieldBay.retain(run);
       const next=Math.min(4,Math.floor(run.time/58));
       if(next>s.stage){
-        fieldBay.resupply(run);
+        fieldBay.resupply(run,next);
         s.weather=['clear','fog','rain','storm','cycle'][next];
         drop(run,['fuelcache','shieldcache','surge','repairkit'][next-1],ahead(108,12));
         if(stageCargo[next]) drop(run,stageCargo[next],ahead(155,-45));

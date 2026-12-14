@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
@@ -8,6 +8,8 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using System.Security.Principal;
+using Microsoft.Win32.SafeHandles;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -22,6 +24,7 @@ using System.Windows.Forms;
 namespace PatrolSetup {
   public sealed class Installation {
     public string Product, Path, Version, Owner, OwnershipHash, Link, LinkHash, OriginalShortcut;
+    public ManagedRollback Previous, PendingPrune;
   }
   public sealed class Ownership {
     public string Product, Path, Version, Owner;
@@ -32,13 +35,20 @@ namespace PatrolSetup {
   }
   public sealed class Result {
     public bool ok;
-    public string error, installed, retained, shortcut, originalShortcut;
+    public bool recycled, alreadyCurrent, olderRollbackRemoved;
+    public string retentionError;
+    public string error, installed, retained, shortcut, originalShortcut, cleanupError, recycledSource, recycleDestination;
   }
   public sealed class Choice {
     public string Target;
-    public bool Clean, Replace, Cancel;
+    public bool Replace, Cancel;
+    internal string LegacyPath, PruneApproval;
+    internal Setup.OldExecutable Confirmed;
+#if PATROL_TEST
+    internal bool FailRecycle;
+#endif
   }
-  internal sealed class Setup {
+  internal sealed partial class Setup {
     private const string Product="io.github.zi1ee.patrol3";
     private const string Marker="installer-ownership.json";
     private const string GameExe="Patrol 3.exe";
@@ -177,19 +187,6 @@ namespace PatrolSetup {
       Need(recorded.SetEquals(Files(path)),"旧目录含用户文件或目录，未改动。请备份或移出额外文件再重试。");
       return m;
     }
-    private static void DeleteListed(string path,Ownership manifest){
-      // No recursive deletes: only the exact files in an already revalidated ownership manifest.
-      var dirs=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-      foreach(var f in manifest.Files.Select(x=>x.Name).Concat(new[]{Marker})){
-        string target=Under(path,f);
-        for(string p=Parent(target);!Same(p,path);p=Parent(p))dirs.Add(p);
-        Chain(Parent(target),true);Plain(target,false,true);
-        if(f!=Marker)Need(Hash(target)==manifest.Files.Single(x=>x.Name==f).Sha256,"清理时旧文件已更改，保留未清理的内容。");
-        File.Delete(target);
-      }
-      foreach(string d in dirs.OrderByDescending(x=>x.Length)){Chain(d,true);Directory.Delete(d,false);}
-      Chain(path,true);Directory.Delete(path,false);
-    }
     private static void ClearStage(string folder,List<string> created) {
       // This list is built as installer files are created, never from pre-existing directory contents.
       var dirs=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -241,11 +238,204 @@ namespace PatrolSetup {
       next.OwnershipHash=Hash(own);
       VerifyOwned(next,stage);
     }
-    private static void Idle(){
+    private bool RelevantRunning(Process p){
+      if(p.HasExited)return false;
+#if PATROL_TEST
+      // Isolated tests affect only fixture paths, never the user's currently running game or profile.
+      // If the path cannot be verified, do not assume the process is outside the fixture.
+      if(fixture!=null){
+        try{
+          var executable=p.MainModule.FileName;
+          if(!String.IsNullOrWhiteSpace(executable)&&Path.IsPathRooted(executable)&&!Inside(executable,fixture))return false;
+        }catch(System.ComponentModel.Win32Exception){return !p.HasExited;}
+      }
+#endif
+      return true;
+    }
+    private void Idle(){
       foreach(var p in Process.GetProcessesByName("Patrol 3"))using(p){
-        if(!p.HasExited)throw new InvalidOperationException("请先正常退出 Patrol 3，再运行安装程序。没有强行关闭游戏。");
+        if(RelevantRunning(p))throw new InvalidOperationException("请先正常退出 Patrol 3，再运行安装程序。没有强行关闭游戏。");
       }
     }
+    // Published ZIPs can share an identical Electron launcher. Require the full release tuple.
+    private const string ExtractedExeHash="e486c4a95af3ba583833fb7563742db7af3a21c09d38e0ea47480e6d0f9dff57";
+    private const string Preview5PortableHash="48bd7191590013ebb1019e6df6d54dcfb9b26e5f0487d3b184c0be6ac7d28a72";
+    private const string Stable40PortableHash="d772efd50ed4f92256b9b8d761f4f4e3382ee2aa50698dbc822668c4bebeea3a";
+    private static readonly string[][] OldArchiveHashes={
+      new[]{"4.0.0","eca26a932ff904e4e454531cae7055d947fa7f1474a5399e14815b3fc41b6859","09a952701b5c4040a913a2a5fec811e18195aedb3370e16ae8fb11e62fef9337"},
+      new[]{"3.0.0-preview.2","ac93abe360141b40799d42da9029fbb20daf0130432a31e8fca56ad6cfab16a0","05b7d3ea9e779c868225b8a9e90e3474c277e4680f4566cdd56bf81b6e68eae0"},
+      new[]{"3.0.0-preview.3","1860992f683645a2dc1853bb3ff2891c50d60f0edd459755316b69cb7c6e92f2","f130e48ad8b9599cd882234c5e184596c11a5604e2eadc9ad4723e36f577f8e9"},
+      new[]{"3.0.0-preview.4","7ede8f773d5125080e9e7852517bdac17e4f71b569f1e406301c5691644c214b","d8fa4869292b13361fa63673ce5b2465643f7a6d4ce0f2cb28555675c073e06f"},
+      new[]{"3.0.0-preview.5","a81084a7d629784b6a0ddb5e705357e7a5a420d2d2438c283f60da04ff4cc1c8","9670633b8aba70988720937c204b1bbed4bf2dc4939bf9837ddf3843cb3c044f"}
+    };
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct FileIdentity {
+      internal uint Attributes, CreationLow, CreationHigh, AccessLow, AccessHigh, WriteLow, WriteHigh;
+      internal uint Volume, SizeHigh, SizeLow, Links, IdHigh, IdLow;
+      internal bool SameObject(FileIdentity b){
+        return Volume==b.Volume&&IdHigh==b.IdHigh&&IdLow==b.IdLow&&Links==b.Links&&
+          SizeHigh==b.SizeHigh&&SizeLow==b.SizeLow&&CreationHigh==b.CreationHigh&&CreationLow==b.CreationLow&&
+          WriteHigh==b.WriteHigh&&WriteLow==b.WriteLow;
+      }
+    }
+    internal sealed class OldExecutable {
+      internal string Path, Version, ExeHash, PackageHash, JarHash;
+      internal FileIdentity Identity, PackageIdentity, JarIdentity;
+      internal bool SameFile(OldExecutable b){
+        return b!=null&&Version==b.Version&&ExeHash==b.ExeHash&&PackageHash==b.PackageHash&&JarHash==b.JarHash&&
+          Identity.SameObject(b.Identity)&&PackageIdentity.SameObject(b.PackageIdentity)&&JarIdentity.SameObject(b.JarIdentity);
+      }
+    }
+    [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)]
+    private static extern SafeFileHandle CreateFileW(string name,uint access,uint share,IntPtr security,uint creation,uint flags,IntPtr template);
+    [DllImport("kernel32.dll",SetLastError=true)]
+    [return:MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetFileInformationByHandle(SafeFileHandle file,out FileIdentity info);
+    [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)]
+    private static extern uint GetFinalPathNameByHandleW(SafeFileHandle file,StringBuilder name,uint size,uint flags);
+    private static void OriginalPath(SafeFileHandle handle,string path){
+      var b=new StringBuilder(512);
+      uint n=GetFinalPathNameByHandleW(handle,b,(uint)b.Capacity,0);
+      Need(n>0&&n<b.Capacity&&Same(b.ToString(),@"\\?\"+path),"文件或目录不是原始规范路径（不支持链接或短路径）。");
+    }
+    private static FileIdentity Identify(SafeFileHandle handle,string path){
+      OriginalPath(handle,path);
+      FileIdentity f;
+      Need(GetFileInformationByHandle(handle,out f)&&f.Links==1&&
+        (f.Attributes&(uint)(FileAttributes.Directory|FileAttributes.ReparsePoint|FileAttributes.ReadOnly|FileAttributes.Offline))==0,
+        "文件必须可写、在本机且只有一个硬链接。");
+      return f;
+    }
+    private static void PinDirectories(string dir,List<SafeFileHandle> pins){
+      // Do not allow ancestors to be renamed or redirected while Windows receives this operation.
+      Chain(dir,true);
+      var chain=new Stack<string>();
+      for(string p=dir;p!=null&&p.Length>=3;p=Parent(p))chain.Push(p);
+      foreach(string p in chain){
+        var h=CreateFileW(p,0,3,IntPtr.Zero,3,0x02200000,IntPtr.Zero);
+        pins.Add(h);
+        FileIdentity f;
+        Need(!h.IsInvalid&&GetFileInformationByHandle(h,out f)&&
+             (f.Attributes&(uint)(FileAttributes.ReparsePoint|FileAttributes.Directory))==(uint)FileAttributes.Directory,
+             "无法安全核实文件的上级目录。");
+        OriginalPath(h,p);
+      }
+    }
+    private void ChosenIdle(string path){
+      Idle();
+      foreach(var p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(path)))using(p){
+        if(RelevantRunning(p))throw new InvalidOperationException("所选旧版或同名程序仍在运行；先退出后重试。");
+      }
+    }
+    private OldExecutable InspectExecutable(string value,string installTarget,bool probeWrite=true){
+      string path=Canonical(value);
+      Need(Same(path,value)&&Same(Path.GetExtension(path),".exe"),"仅可选择一个规范路径下的旧版 EXE。");
+      if(fixture!=null)Need(Inside(path,fixture),"测试只能选择隔离目录里的文件。");
+      var protectedRoots=new[]{state,Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+        Join(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Patrol 3"),
+        Environment.GetFolderPath(Environment.SpecialFolder.Windows),Join(Path.GetPathRoot(path),"$RECYCLE.BIN")};
+      Need(!protectedRoots.Any(root=>Inside(path,root))&&!Inside(path,installTarget)&&
+           !Same(path,Assembly.GetExecutingAssembly().Location),"不能回收安装程序、新安装目录、系统位置或存档目录里的文件。");
+      ChosenIdle(path);
+      var pins=new List<SafeFileHandle>();
+      try{
+        PinDirectories(Parent(path),pins);Plain(path,false,true);
+        Need(Attributes(Join(Parent(path),Marker))==null,"此文件位于受管程序目录。安装器会保持回退程序完整，不可单独回收。");
+        FileIdentity probe=new FileIdentity();
+        if(probeWrite)using(var check=File.Open(path,FileMode.Open,FileAccess.ReadWrite,FileShare.None))
+          probe=Identify(check.SafeFileHandle,path);
+        using(var exe=File.Open(path,FileMode.Open,FileAccess.Read,FileShare.Read)){
+          var s=new OldExecutable{Path=path,Identity=Identify(exe.SafeFileHandle,path)};
+          Need(!probeWrite||probe.SameObject(s.Identity),"所选文件在验证期间已改变。");
+          Need(exe.Length==185120737||exe.Length==185166820||exe.Length==250777600,"无法验证为支持回收的官方旧版 Patrol EXE。");
+          s.ExeHash=Hash(exe);
+          if(exe.Length==185120737&&s.ExeHash==Preview5PortableHash)s.Version="3.0.0-preview.5";
+          else if(exe.Length==185166820&&s.ExeHash==Stable40PortableHash)s.Version="4.0.0";
+          else if(exe.Length==250777600&&s.ExeHash==ExtractedExeHash&&Same(Path.GetFileName(path),GameExe)){
+            var package=Join(Parent(path),@"resources\app\package.json");
+            var jar=Join(Parent(path),@"resources\server.jar");
+            PinDirectories(Parent(package),pins);
+            Plain(package,false,true);Plain(jar,false,true);
+            using(var metadata=File.Open(package,FileMode.Open,FileAccess.Read,FileShare.Read))
+            using(var server=File.Open(jar,FileMode.Open,FileAccess.Read,FileShare.Read)){
+              Need(metadata.Length>0&&metadata.Length<=1024*1024&&server.Length>0&&server.Length<200L*1024*1024,"不支持该版本的程序文件。");
+              s.PackageIdentity=Identify(metadata.SafeFileHandle,package);
+              s.JarIdentity=Identify(server.SafeFileHandle,jar);
+              s.PackageHash=Hash(metadata);s.JarHash=Hash(server);
+            }
+            var known=OldArchiveHashes.FirstOrDefault(x=>x[1]==s.PackageHash&&x[2]==s.JarHash);
+            if(known!=null)s.Version=known[0];
+          }
+          Need(s.Version!=null&&Order(s.Version).CompareTo(Order(version))<0,"无法验证为更旧的官方 Patrol；当前版、新版和未知文件会保留。");
+          Need(s.Identity.SameObject(Identify(exe.SafeFileHandle,path)),"所选文件在验证期间已改变。");
+          return s;
+        }
+      }finally{foreach(var h in pins)h.Dispose();}
+    }
+    [ComImport,Guid("43826d1e-e718-42ee-bc55-a1e261c37bfe"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface ShellItem {
+      [PreserveSig]int BindToHandler(IntPtr context,ref Guid handler,ref Guid iid,out TransferSource transfer);
+      [PreserveSig]int GetParent(out ShellItem parent);
+      [PreserveSig]int GetDisplayName(uint type,[MarshalAs(UnmanagedType.LPWStr)]out string name);
+    }
+    [ComImport,Guid("00adb003-bde9-45c6-8e29-d09f9353e108"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface TransferSource {
+      // Unused vtable slots preceding RecycleItem (Windows SDK ShObjIdl_core.h).
+      void Advise(); void Unadvise(); void SetProperties(); void OpenItem(); void MoveItem();
+      [PreserveSig]int RecycleItem(ShellItem source,ShellItem recycleBin,uint flags,out ShellItem destination);
+    }
+    [DllImport("shell32.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
+    private static extern int SHCreateItemFromParsingName(string path,IntPtr context,ref Guid iid,out ShellItem item);
+    private static void ReleaseCom(object o){if(o!=null)Marshal.FinalReleaseComObject(o);}
+    private string RecycleExact(OldExecutable file,string installTarget){
+      string path=file.Path,binPath;
+      ChosenIdle(path);
+      using(var identity=WindowsIdentity.GetCurrent())
+        binPath=Join(Join(Path.GetPathRoot(path),"$RECYCLE.BIN"),identity.User.Value);
+      var pins=new List<SafeFileHandle>();
+      ShellItem source=null,folder=null,bin=null,destination=null;
+      TransferSource transfer=null;
+      try{
+        PinDirectories(Parent(path),pins);
+        if(file.PackageHash!=null)PinDirectories(Join(Parent(path),@"resources\app"),pins);
+        Plain(path,false,true);
+        // Retain a no-write handle until Shell finishes; sharing delete is required for the recycle move.
+        using(var selected=File.Open(path,FileMode.Open,FileAccess.Read,FileShare.Read|FileShare.Delete))
+        using(var metadata=file.PackageHash==null?null:File.Open(Join(Parent(path),@"resources\app\package.json"),FileMode.Open,FileAccess.Read,FileShare.Read))
+        using(var jar=file.JarHash==null?null:File.Open(Join(Parent(path),@"resources\server.jar"),FileMode.Open,FileAccess.Read,FileShare.Read)){
+          Need(!Inside(path,installTarget)&&file.Identity.SameObject(Identify(selected.SafeFileHandle,path))&&Hash(selected)==file.ExeHash,"旧版文件发生变化，未回收。");
+          if(metadata!=null)Need(file.PackageIdentity.SameObject(Identify(metadata.SafeFileHandle,metadata.Name))&&
+            file.JarIdentity.SameObject(Identify(jar.SafeFileHandle,jar.Name))&&Hash(metadata)==file.PackageHash&&Hash(jar)==file.JarHash,
+            "旧版配套文件发生变化，未回收。");
+          var iid=typeof(ShellItem).GUID;
+          Marshal.ThrowExceptionForHR(SHCreateItemFromParsingName(path,IntPtr.Zero,ref iid,out source));
+          Marshal.ThrowExceptionForHR(source.GetParent(out folder));
+          Marshal.ThrowExceptionForHR(SHCreateItemFromParsingName("shell:::{645FF040-5081-101B-9F08-00AA002F954E}",IntPtr.Zero,ref iid,out bin));
+          var bhid=new Guid("d5e346a1-f753-4932-b403-4574800e2498");
+          var transferIid=typeof(TransferSource).GUID;
+          Marshal.ThrowExceptionForHR(folder.BindToHandler(IntPtr.Zero,ref bhid,ref transferIid,out transfer));
+          ChosenIdle(path);
+          Need(file.Identity.SameObject(Identify(selected.SafeFileHandle,path)),"旧版文件在回收前发生变化。");
+          using(var named=File.Open(path,FileMode.Open,FileAccess.Read,FileShare.Read|FileShare.Delete))
+            Need(file.Identity.SameObject(Identify(named.SafeFileHandle,path)),"选中的路径已指向另一个文件。");
+          // RecycleItem cannot permanently remove a file. No alternative delete operation is attempted.
+          const uint TSF_DELETE_RECYCLE_IF_POSSIBLE=0x80;
+          int status=transfer.RecycleItem(source,bin,TSF_DELETE_RECYCLE_IF_POSSIBLE,out destination);
+          Need(status>=0&&destination!=null,"Windows 未能将该 EXE 移入回收站；不会永久删除。");
+          string actual;
+          const uint SIGDN_FILESYSPATH=0x80058000;
+          Need(destination.GetDisplayName(SIGDN_FILESYSPATH,out actual)==0&&Same(Parent(actual),binPath)&&
+               Path.GetFileName(actual).StartsWith("$R",StringComparison.OrdinalIgnoreCase)&&
+               file.Identity.SameObject(Identify(selected.SafeFileHandle,actual))&&Attributes(path)==null,
+               "无法核实 Windows 回收站结果；不会执行任何进一步清理。");
+          return actual;
+        }
+      }finally{
+        ReleaseCom(destination);ReleaseCom(transfer);ReleaseCom(bin);ReleaseCom(folder);ReleaseCom(source);
+        foreach(var h in pins)h.Dispose();
+      }
+    }
+
     private sealed class LinkInfo {
       internal string Path, Target, OriginalHash, Description;
     }
@@ -311,33 +501,81 @@ namespace PatrolSetup {
     private Result Apply(Choice action,LinkInfo opted,bool fail){
       var old=Current();
       var target=Target(action.Target);
+      string previous=old==null?target+".previous-empty-"+NewId().Substring(0,8):PreviousSlot(target);
+      string retiring=RetiringSlot(target);
+      string priorRecord=old==null?null:Hash(Record);
       bool wasFolder=Attributes(target)!=null;
+      Ownership installedManifest=null;
       if(old!=null){
         Need(Same(target,old.Path),"升级仅在原安装目录进行。此版本不迁移安装。");
         Need(Order(version).CompareTo(Order(old.Version))>=0,"不能降级安装。");
-        VerifyOwned(old,target);
+        installedManifest=VerifyOwned(old,target);
       }else if(wasFolder)Need(!Directory.EnumerateFileSystemEntries(target).Any(),"首装只能选择一个空的新目录。原目录内容没有被改动。");
       Idle();
+
+      OldExecutable selected=null;
+      string cleanupError=null;
+      if(action.LegacyPath!=null){
+        try{
+          string requested=Canonical(action.LegacyPath);
+          Need(!Inside(requested,PreviousSlot(target))&&!Inside(requested,retiring),
+            "受管回退程序必须完整，不能从中选择单个 EXE 清理。");
+          var candidate=InspectExecutable(requested,target);
+          if(action.Confirmed!=null)Need(action.Confirmed.SameFile(candidate)&&Same(action.Confirmed.Path,candidate.Path),
+            "所选 EXE 自确认后已改变，未回收。");
+#if !PATROL_TEST
+          Need(action.Confirmed!=null,"未明确确认旧 EXE，保留原文件。");
+#endif
+          selected=candidate;
+        }catch(Exception e){cleanupError=e.Message;}
+      }
+
+      if(old!=null&&old.Version==version){
+        Need(MatchingInstalledPayload(installedManifest),"同一版本的文件与安装包不一致。未改动旧程序。");
+        var unchanged=ReportInstalled(old,old.Previous==null?null:old.Previous.Folder,selected,cleanupError,action);
+        unchanged.alreadyCurrent=true;
+        if(old.PendingPrune!=null&&Attributes(retiring)!=null)
+          unchanged.retentionError="较早的回退清理尚未完成，未另外创建备份："+retiring;
+        return unchanged;
+      }
+
+      if(old!=null){
+        if(old.PendingPrune!=null)RollbackIdentity(old,old.PendingPrune,retiring);
+        Need(Attributes(retiring)==null,"较早的受管回退还未清理，未开始安装，也未创建额外备份："+retiring);
+        VerifyRecordedLink(old);
+        if(old.Previous!=null){
+          RollbackIdentity(old,old.Previous,previous);
+          Need(action.PruneApproval==old.Previous.OwnershipHash,"需要明确同意替换这一份较早的受管回退。未改动原安装。");
+          CheckedRollback(old,old.Previous,previous);
+        }else Need(Attributes(previous)==null,"已有未登记的回退目录，不会覆盖或删除："+previous);
+      }else Need(Attributes(PreviousSlot(target))==null&&Attributes(retiring)==null,"已发现此位置的旧回退目录，请选择一个新目录。");
       Need(new DriveInfo(System.IO.Path.GetPathRoot(target)).AvailableFreeSpace>650L*1024*1024,"所选磁盘至少需要约 650 MiB 空间用于安全暂存。");
       Chain(Canonical(state),false);Directory.CreateDirectory(state);Chain(Canonical(state),true);
       string stage=Join(Parent(target),"Patrol-stage-"+NewId());
-      string previous=target+".previous-"+(old==null?"empty":old.Version)+"-"+NewId().Substring(0,8);
-      Need(Attributes(stage)==null&&Attributes(previous)==null,"无法创建独立的暂存或恢复目录。");
+      Need(Attributes(stage)==null,"无法创建独立的暂存目录。");
       var next=new Installation{Product=Product,Path=target,Version=version,Owner=old==null?NewId():old.Owner,
 
         Link=old==null?null:old.Link,LinkHash=old==null?null:old.LinkHash,OriginalShortcut=old==null?null:old.OriginalShortcut};
       string updatedLink=null, changedLinkHash=null, backupLink=null, linkTemp=null, recordTemp=null;
-      bool movedOld=false,movedNew=false;
+      bool movedOld=false,movedNew=false,movedRetiring=false;
       var created=new List<string>();
       try{
         Directory.CreateDirectory(stage);
         Extract(stage,created,next);
         Target(target,wasFolder);Idle();
         if(old!=null){
+          Need(Hash(Record)==priorRecord,"安装记录自确认后改变，未移动旧程序。");
           var prior=VerifyOwned(old,target);
           Need(previous.Length+1+prior.Files.Max(x=>x.Name.Length)<248,"无法安全保留较长的旧安装路径。未移动旧版文件。");
-        }
-        else if(wasFolder)Need(!Directory.EnumerateFileSystemEntries(target).Any(),"所选目录已有新内容，未改动。");
+          if(old.Previous!=null){
+            var earlier=CheckedRollback(old,old.Previous,previous);
+            Need(retiring.Length+1+earlier.Files.Max(x=>x.Name.Length)<248&&Attributes(retiring)==null,
+              "较早回退的位置无法安全核实。未改动旧版。");
+            Directory.Move(previous,retiring);movedRetiring=true;
+            next.PendingPrune=Relocate(old.Previous,retiring);
+          }
+          next.Previous=Remember(old,previous);
+        }else if(wasFolder)Need(!Directory.EnumerateFileSystemEntries(target).Any(),"所选目录已有新内容，未改动。");
         if(wasFolder){Directory.Move(target,previous);movedOld=true;}
         Directory.Move(stage,target);movedNew=true;
         VerifyOwned(next,target);
@@ -364,6 +602,8 @@ namespace PatrolSetup {
           var live=ReadLink(link);
           Need(live!=null&&live.OriginalHash==next.LinkHash&&Same(live.Target,Join(target,GameExe))&&live.Description=="Patrol 3 installer "+next.Owner,"无法验证新桌面快捷方式。");
         }
+        if(old!=null){VerifyRecordedLink(next);Need(Hash(Record)==priorRecord,"安装记录在切换过程中变化。");}
+        else Need(Attributes(Record)==null,"安装状态在切换过程中变化。");
         recordTemp=Join(state,"install-"+NewId()+".tmp");
         NewFile(recordTemp,Utf8.GetBytes(json.Serialize(next)+"\n"));
         ReplaceFile(recordTemp,Record,old!=null);
@@ -378,32 +618,78 @@ namespace PatrolSetup {
           }
           if(movedNew&&Attributes(target)!=null){VerifyOwned(next,target);Directory.Move(target,stage);movedNew=false;}
           if(movedOld&&Attributes(target)==null){Directory.Move(previous,target);movedOld=false;}
+          if(movedRetiring&&Attributes(previous)==null){Directory.Move(retiring,previous);movedRetiring=false;}
         }catch{caution="\n自动回滚停在安全点。请保留原目录备份，不要覆盖："+previous;}
         if(!movedNew)ClearStage(stage,created);
         if(linkTemp!=null&&Attributes(linkTemp)!=null)try{Plain(linkTemp,false,true);File.Delete(linkTemp);}catch{}
         if(recordTemp!=null&&Attributes(recordTemp)!=null)try{Plain(recordTemp,false,true);File.Delete(recordTemp);}catch{}
         throw new InvalidOperationException(cause.Message+caution,cause);
       }
-      string retained=null;
-      if(movedOld&&old==null){try{Plain(previous,true,true);Directory.Delete(previous,false);}catch{retained=previous;}}
-      if(movedOld&&old!=null){
-        retained=previous;
-        if(action.Clean){
-          try {
-            // New record published and shortcut remains valid before any owned old program file is removed.
-            Need(Current().OwnershipHash==next.OwnershipHash,"新安装记录无法核实。");
-            Need(next.Link!=null&&Same(Parent(next.Link),desktop)&&Hash(next.Link)==next.LinkHash,"桌面链接已更改，保留旧版备份。");
-            var link=ReadLink(next.Link);
-            Need(link!=null&&Same(link.Target,Join(target,GameExe))&&link.Description=="Patrol 3 installer "+next.Owner,"桌面链接不能核实，保留旧版备份。");
-            Idle();
-            var manifest=VerifyOwned(old,previous);DeleteListed(previous,manifest);retained=null;
-          }catch{}
+
+      string retained=movedOld?previous:null;
+      if(movedOld&&old==null){try{Plain(previous,true,true);Directory.Delete(previous,false);retained=null;}catch{}}
+      string retentionError=null;
+      bool removed=false;
+      if(movedRetiring){
+        try{
+          var published=Current();
+          Need(Same(published.Path,next.Path)&&published.OwnershipHash==next.OwnershipHash&&
+               published.PendingPrune!=null&&published.PendingPrune.OwnershipHash==next.PendingPrune.OwnershipHash,
+               "新安装记录无法核实，保留较早回退。");
+          VerifyOwned(next,target);VerifyRecordedLink(next);Idle();
+          RemoveRetiredRollback(next);
+          removed=true;
+          FinalizeRollbackLedger(next);
+        }catch(Exception error){
+          retentionError="新版本已安装，最新的回退仍可用。较早的回退未能完整清理："+retiring+"\n"+error.Message;
         }
       }
-      return new Result{ok=true,installed=target,retained=retained,shortcut=next.Link,originalShortcut=next.OriginalShortcut};
+      var result=ReportInstalled(next,retained,selected,cleanupError,action);
+      result.olderRollbackRemoved=removed;
+      result.retentionError=retentionError;
+      return result;
+    }
+
+    private Result ReportInstalled(Installation next,string retained,OldExecutable selected,string cleanupError,Choice action){
+      var result=new Result{ok=true,installed=next.Path,retained=retained,shortcut=next.Link,
+        originalShortcut=next.OriginalShortcut,cleanupError=cleanupError};
+      if(selected==null||cleanupError!=null)return result;
+      try{
+        var installed=Current();
+        Need(installed!=null&&Same(installed.Path,next.Path)&&installed.Version==next.Version&&
+          installed.Owner==next.Owner&&installed.OwnershipHash==next.OwnershipHash&&
+          Same(installed.Link,next.Link)&&installed.LinkHash==next.LinkHash,"新安装记录无法核实，保留旧 EXE。");
+        VerifyOwned(next,next.Path);VerifyRecordedLink(next);
+        var current=InspectExecutable(selected.Path,next.Path);
+        Need(selected.SameFile(current),"旧 EXE 已换成不同的文件，未回收。");
+#if PATROL_TEST
+        if(action.FailRecycle)throw new IOException("Injected Recycle Bin failure; old EXE preserved.");
+#endif
+        result.recycleDestination=RecycleExact(current,next.Path);
+        result.recycled=true;
+        result.recycledSource=current.Path;
+        if(fixture==null)result.recycleDestination=null;
+      }catch(Exception reason){result.cleanupError=reason.Message;}
+      return result;
+    }
+
+    private static bool ConfirmRecycle(IWin32Window owner,OldExecutable candidate){
+      using(var f=new Form{Text="确认回收旧版 EXE",ClientSize=new Size(670,222),StartPosition=FormStartPosition.CenterParent,
+        MaximizeBox=false,MinimizeBox=false,FormBorderStyle=FormBorderStyle.FixedDialog,Font=new Font("Microsoft YaHei UI",10)}){
+        var detail=new Label{Location=new Point(20,15),Size=new Size(630,54),
+          Text="已核实官方旧版 "+candidate.Version+"。仅在新版、快捷方式和安装记录都验证通过后回收以下文件。"};
+        var entry=new TextBox{Location=new Point(20,72),Size=new Size(630,26),ReadOnly=true,Text=candidate.Path,AccessibleName="待确认的旧版 EXE 完整路径"};
+        var note=new Label{Location=new Point(20,107),Size=new Size(630,47),
+          Text="只会移入 Windows 回收站，不会永久删除。其他文件、目录及存档保留。"};
+        var yes=new Button{Text="确认回收此 EXE",Location=new Point(350,168),Size=new Size(147,34),DialogResult=DialogResult.OK};
+        var no=new Button{Text="取消选择",Location=new Point(510,168),Size=new Size(140,34),DialogResult=DialogResult.Cancel};
+        f.Controls.AddRange(new Control[]{detail,entry,note,yes,no});f.CancelButton=no;f.AcceptButton=no;
+        f.Shown+=(s,e)=>no.Focus();
+        return f.ShowDialog(owner)==DialogResult.OK;
+      }
     }
     private Choice Prompt(Installation old,LinkInfo legacy){
-      using(var f=new Form {Text="Patrol 4 安装程序",ClientSize=new Size(690,370),StartPosition=FormStartPosition.CenterScreen,
+      using(var f=new Form {Text="Patrol 4 安装程序",ClientSize=new Size(690,544),StartPosition=FormStartPosition.CenterScreen,
              MaximizeBox=false,MinimizeBox=false,FormBorderStyle=FormBorderStyle.FixedDialog,Font=new Font("Microsoft YaHei UI",10)}){
         var title=new Label{Text="安装 Patrol 4  ·  "+version,Location=new Point(22,18),AutoSize=true,Font=new Font(f.Font.FontFamily,17,FontStyle.Bold)};
         var summary=new Label{Text=old!=null?"检测到上次受管安装。新版继续使用原位置。":
@@ -413,17 +699,71 @@ namespace PatrolSetup {
         browse.Click+=(s,e)=>{using(var b=new FolderBrowserDialog{Description="选择一个现有的上级目录，安装会放进其中的 Patrol 3 子文件夹。",ShowNewFolderButton=false}){
           if(b.ShowDialog(f)==DialogResult.OK)entry.Text=Join(b.SelectedPath,"Patrol 3");
         }};
-        string message=old!=null?"旧版位置："+old.Path+"\n新版成功后，是否清理旧版程序文件？不会清理账号、设置或存档。":
-          legacy!=null?"找到旧版桌面快捷方式："+legacy.Target+"\n这是手动下载的版本，旧程序不会自动删除。可选择替换快捷方式。":
-          "不会删除手动下载的 EXE、ZIP 或旧目录。原有账号、设置和进度保留。";
-        var hint=new Label{Location=new Point(25,155),Size=new Size(635,75),Text=message};
-        var keep=new RadioButton{Location=new Point(25,234),Size=new Size(620,25),Text=old==null?"安装新版，保留旧程序和旧快捷方式":"安装新版，保留旧版程序的完整备份",Checked=true};
-        var change=new RadioButton{Location=new Point(25,264),Size=new Size(625,26),Enabled=old!=null||legacy!=null,
-          Text=old!=null?"安装新版并在确认成功后清理旧版程序":"安装新版并替换已核实的旧桌面快捷方式（保留旧程序）"};
-        var install=new Button{Text="安装新版",Location=new Point(435,314),Size=new Size(110,35),DialogResult=DialogResult.OK};
-        var cancel=new Button{Text="取消",Location=new Point(555,314),Size=new Size(105,35),DialogResult=DialogResult.Cancel};
-        f.Controls.AddRange(new Control[]{title,summary,entry,browse,hint,keep,change,install,cancel});f.CancelButton=cancel;
-        return f.ShowDialog()==DialogResult.OK?new Choice{Target=entry.Text.Trim(),Clean=old!=null&&change.Checked,Replace=old==null&&change.Checked}:new Choice{Cancel=true};
+
+        bool replacingRollback=old!=null&&old.Previous!=null&&Order(version).CompareTo(Order(old.Version))>0;
+        string message=old!=null?"安装目录不变。同一版本不重复占用空间；升级保留一份完整回退。":
+          legacy!=null?"发现旧桌面快捷方式，可独立选择替换（不等于回收旧程序）。":
+          "会保留旧程序、原有账号、设置和进度。";
+        var hint=new Label{Location=new Point(25,153),Size=new Size(635,32),Text=message};
+        var replace=new CheckBox{Location=new Point(25,190),Size=new Size(625,26),Enabled=old==null&&legacy!=null,
+          Text="替换已核实的旧桌面快捷方式（将保留原快捷方式的备份）"};
+        var cleanup=new CheckBox{Location=new Point(25,225),Size=new Size(625,25),
+          Text="安装成功后，将我指定的一个旧版 EXE 移入 Windows 回收站"};
+        var selectedPath=new TextBox{Location=new Point(25,270),Width=515,ReadOnly=true,Enabled=false,AccessibleName="已确认的旧版 EXE 路径"};
+        var pick=new Button{Text="选择旧版 EXE…",Location=new Point(550,265),Size=new Size(110,35),Enabled=false};
+        var safety=new Label{Location=new Point(25,307),Size=new Size(635,75),
+          Text="这一项只回收你手动选中的一个官方旧 EXE，其他文件和存档保留。手动下载的安装包不会自行删除。"};
+        var prune=new CheckBox{Location=new Point(25,378),Size=new Size(630,27),Visible=replacingRollback,
+          Text="同意更新成功后，从磁盘清理下面这一份更早的受管回退（不会放入回收站）"};
+        var oldSlot=new TextBox{Location=new Point(25,415),Size=new Size(635,30),ReadOnly=true,Visible=replacingRollback,
+          AccessibleName="需要明确同意才能清理的较早受管回退路径",
+          Text=replacingRollback?old.Previous.Folder:""};
+        var install=new Button{Text=old!=null&&old.Version==version?"核对安装":"安装新版",
+          Location=new Point(435,480),Size=new Size(110,35),DialogResult=DialogResult.OK};
+        var cancel=new Button{Text="取消",Location=new Point(555,480),Size=new Size(105,35),DialogResult=DialogResult.Cancel};
+        OldExecutable confirmed=null;
+        cleanup.CheckedChanged+=(s,e)=>{
+          selectedPath.Enabled=pick.Enabled=cleanup.Checked;
+          if(!cleanup.Checked){confirmed=null;selectedPath.Clear();}
+          install.Enabled=!cleanup.Checked||confirmed!=null;
+        };
+        pick.Click+=(s,e)=>{
+          using(var picker=new OpenFileDialog{Title="选择一个旧版 Patrol EXE",Filter="Windows 程序 (*.exe)|*.exe",Multiselect=false,
+            CheckFileExists=true,CheckPathExists=true,ValidateNames=true,DereferenceLinks=false,RestoreDirectory=true}){
+            if(legacy!=null){picker.InitialDirectory=Parent(legacy.Target);picker.FileName=Path.GetFileName(legacy.Target);}
+            if(picker.ShowDialog(f)!=DialogResult.OK)return;
+            try{
+              string proposed=Target(entry.Text.Trim());
+              string chosen=Canonical(picker.FileName);
+              Need(!Inside(chosen,PreviousSlot(proposed))&&!Inside(chosen,RetiringSlot(proposed)),
+                "受管回退程序保持完整，不能从中选择单个 EXE。");
+              var candidate=InspectExecutable(chosen,proposed);
+              if(!ConfirmRecycle(f,candidate))return;
+              confirmed=candidate;selectedPath.Text=confirmed.Path;install.Enabled=true;
+            }catch(Exception failure){
+              MessageBox.Show(f,"旧 EXE 未选中。"+Environment.NewLine+failure.Message,
+                "保留文件",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+            }
+          }
+        };
+        install.Click+=(s,e)=>{
+          if(!replacingRollback)return;
+          if(!prune.Checked){
+            f.DialogResult=DialogResult.None;
+            MessageBox.Show(f,"本次没有更新，也未清理。要继续，需要明确同意替换较早的受管回退；否则直接取消即可。",
+              "保留旧版",MessageBoxButtons.OK,MessageBoxIcon.Information);
+            return;
+          }
+          var choice=MessageBox.Show(f,"新版与快捷方式经核对后，才会从磁盘清理以下更早的受管回退：\n\n"+
+            old.Previous.Folder+"\n\n仅清理经安装清单核验的程序文件；上一个版本、手动下载和存档保留。此项不会放入回收站。",
+            "确认替换较早的受管回退",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2);
+          if(choice!=DialogResult.Yes){f.DialogResult=DialogResult.None;prune.Checked=false;}
+        };
+        f.Controls.AddRange(new Control[]{title,summary,entry,browse,hint,replace,cleanup,selectedPath,pick,safety,prune,oldSlot,install,cancel});
+        f.CancelButton=cancel;
+        return f.ShowDialog()==DialogResult.OK?new Choice{Target=entry.Text.Trim(),Replace=replace.Checked,
+          LegacyPath=cleanup.Checked&&confirmed!=null?confirmed.Path:null,Confirmed=confirmed,
+          PruneApproval=replacingRollback&&prune.Checked?old.Previous.OwnershipHash:null}:new Choice{Cancel=true};
       }
     }
     private Result InstallWithStatus(Choice choice,LinkInfo legacy){
@@ -444,33 +784,49 @@ namespace PatrolSetup {
       if(error!=null)throw error;
       return result;
     }
-    [STAThread] private static int Main(string[] args){
-#if PATROL_TEST
-      var result=new Result();
-      try{
-        Need(args.Length>=1&&args[0]=="install","Expected test install.");
-        string root=Environment.GetEnvironmentVariable("PATROL_SETUP_FIXTURE");
-        Need(!String.IsNullOrEmpty(root),"Fixture directory is required.");
-        var test=new Setup(root);
-        result=test.Install(new Choice{Target=args.Length>1?args[1]:"",Replace=args.Contains("replace"),Clean=args.Contains("clean"),Cancel=args.Contains("cancel")},test.FindLegacy(),args.Contains("fail-after-swap"));
-      }catch(Exception e){result=new Result{ok=false,error=e.Message};}
-      Console.OutputEncoding=new UTF8Encoding(false);
-      Console.WriteLine(new JavaScriptSerializer().Serialize(result));return 0;
-#else
+    private static int RunWizard(Setup engine){
       Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
       try{
-        var engine=new Setup(null);
         var prior=engine.Current();var oldLink=prior==null?engine.FindLegacy():null;
         var choice=engine.Prompt(prior,oldLink);
         if(choice.Cancel)return 1602;
         var result=engine.InstallWithStatus(choice,oldLink);
-        string end="Patrol 4 已安装到：\n"+result.installed+
+        string end=(result.alreadyCurrent?"此版本已经安装，不重复复制程序：\n":"Patrol 4 已安装到：\n")+result.installed+
           (result.shortcut==null?"":"\n桌面快捷方式："+result.shortcut)+
-          (result.retained==null?"":"\n旧版程序已保留在：\n"+result.retained)+
+          (result.retained==null?"":"\n旧版目录备份：\n"+result.retained)+
           (result.originalShortcut==null?"":"\n旧桌面快捷方式已备份。")+
-          "\n\n手动下载的旧程序、ZIP、账号和存档未改动。确认用原账号登录正常后，再决定是否手动清理旧的便携程序。";
+          (result.recycled?"\n仅以下旧 EXE 已放入 Windows 回收站：\n"+result.recycledSource:"")+
+          (result.cleanupError==null?"":"\n未能确认回收旧 EXE："+result.cleanupError)+
+          (result.olderRollbackRemoved?"\n已清理经核验的较早受管程序回退。":"")+
+          (result.retentionError==null?"":"\n"+result.retentionError)+
+          "\n\n手动下载的文件与账号、设置、存档都不会被安装器自动删除。";
         MessageBox.Show(end,"安装完成",MessageBoxButtons.OK,MessageBoxIcon.Information);return 0;
       }catch(Exception e){MessageBox.Show(e.Message,"安装未完成",MessageBoxButtons.OK,MessageBoxIcon.Error);return 1;}
+    }
+    [STAThread] private static int Main(string[] args){
+#if PATROL_TEST
+      var result=new Result();
+      try{
+        Need(args.Length>=1&&(args[0]=="install"||args[0]=="wizard"),"Expected test install or wizard.");
+        string root=Environment.GetEnvironmentVariable("PATROL_SETUP_FIXTURE");
+        Need(!String.IsNullOrEmpty(root),"Fixture directory is required.");
+        var test=new Setup(root);
+        if(args[0]=="wizard")return RunWizard(test);
+        var requested=args.Where(a=>a.StartsWith("--legacy-exe=",StringComparison.Ordinal)).ToArray();
+        Need(requested.Length<=1,"Select only one old executable.");
+        bool cleanupCanceled=args.Contains("cleanup-cancel");
+        var fixturePrior=test.Current();
+        result=test.Install(new Choice{Target=args.Length>1?args[1]:"",Replace=args.Contains("replace"),
+          LegacyPath=!cleanupCanceled&&requested.Length==1?requested[0].Substring("--legacy-exe=".Length):null,
+          PruneApproval=args.Contains("prune-old-rollback")&&fixturePrior!=null&&fixturePrior.Previous!=null?fixturePrior.Previous.OwnershipHash:null,
+          FailRecycle=args.Contains("fail-recycle"),
+          Cancel=args.Contains("cancel")},test.FindLegacy(),args.Contains("fail-after-swap"));
+      }catch(Exception e){result=new Result{ok=false,error=e.Message};}
+      Console.OutputEncoding=new UTF8Encoding(false);
+      Console.WriteLine(new JavaScriptSerializer().Serialize(result));return 0;
+#else
+      try{return RunWizard(new Setup(null));}
+      catch(Exception e){MessageBox.Show(e.Message,"安装未完成",MessageBoxButtons.OK,MessageBoxIcon.Error);return 1;}
 #endif
     }
   }

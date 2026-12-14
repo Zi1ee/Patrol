@@ -57,7 +57,7 @@ const expected=JSON.parse(fs.readFileSync(path.join(path.dirname(exe),'resources
 const filename='Patrol-'+expected+'-windows-x64-portable.exe';
 const candidate=fs.realpathSync.native(process.env.PATROL_TEST_PORTABLE);
 assert.equal(path.basename(candidate),filename);
-assert.equal(expected,'4.0.0');
+assert.equal(expected,'4.1.0');
 const download=fs.mkdtempSync(path.join(fs.realpathSync.native(process.env.PATROL_PORTABLE_TEST_DIR),'isolated-patrol-download-'));
 const standalone=path.join(download,filename);
 fs.copyFileSync(candidate,standalone,fs.constants.COPYFILE_EXCL);
@@ -198,7 +198,14 @@ async function persistence(){
    assert.deepEqual(await page.evaluate(()=>[tutorial.saves().next,options.hudMap]),[8,1.25]);
    console.log('PASS no new account needed; Academy and HUD preferences migrated.');
    const files=manifest(path.dirname(exe)),found=manifest(instance.dir);
-   assert.deepEqual(found,files,'Extracted files must match exactly, with no extra installed resources');
+   const helper=path.join('resources','elevate.exe');
+   const portableOnly=found.filter(file=>!files.includes(file));
+   if(portableOnly.length){
+     assert.deepEqual(portableOnly,[helper],'The pinned Electron Builder wrapper may add exactly its one support helper');
+     assert.equal(await digest(path.join(instance.dir,helper)),
+       '9b1fbf0c11c520ae714af8aa9af12cfd48503eedecd7398d8992ee94d1b4dc37','Known helper bytes only');
+   }
+   assert.deepEqual(found.filter(file=>!portableOnly.includes(file)),files,'All ZIP game files must match exactly');
    for(const file of files)assert.equal(await digest(path.join(instance.dir,file)),await digest(path.join(path.dirname(exe),file)),file);
    console.log('PASS byte-for-byte equivalence to matching Patrol 4 ZIP payload:',files.length,'files.');
    const update=await page.evaluate(()=>window.patrolUpdates.state());

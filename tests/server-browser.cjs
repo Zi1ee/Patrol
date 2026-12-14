@@ -162,10 +162,44 @@ async function main(){
     assert.equal(loss.after.cannon,loss.before.cannon-100);
     assert.equal(loss.after.missile,loss.before.missile-3);
     assert.equal(loss.after.plate,undefined);
+    // Real registered pilot, real local API and real warehouse controls. The older
+    // replay tests above still run unchanged before this transaction.
+    const saleLines=['alloy','firechip'];
+    const batch=await page.evaluate(async ids=>{
+      for(const item of ids)await account.mutateInventory({action:'buy',item,quantity:1});
+      const current=account.inventory;
+      return {coins:current.coins,parts:current.parts,owned:Object.fromEntries(ids.map(id=>[id,current.hangar.items[id]])),
+        proceeds:ids.reduce((sum,id)=>sum+Math.floor(patrolCatalog.items[id].price*patrolCatalog.economy.sellRate),0)};
+    },saleLines);
+    assert.ok(batch.proceeds>0&&saleLines.every(id=>batch.owned[id]>0));
+    await page.evaluate(()=>game.menu());
+    await page.locator('#brief-nav [data-cmd=account-warehouse]').click();
+    await page.locator('[data-market4=batch-start]').click();
+    for(const id of saleLines)await page.locator('[data-batch-check='+id+']').check();
+    await page.locator('[data-market4=batch-review]').click();
+    await page.locator('#pilot-prompt [data-prompt-answer=no]').click();
+    assert.equal(await page.evaluate(() => account.request('/inventory').then(s=>s.coins)),batch.coins);
+    await page.locator('[data-market4=batch-review]').click();
+    const [receiptResponse]=await Promise.all([
+      page.waitForResponse(response=>response.url().endsWith('/api/inventory/batch-sell')&&response.request().method()==='POST'),
+      page.locator('#pilot-prompt [data-prompt-answer=yes]').click()
+    ]);
+    assert.equal(receiptResponse.status(),200);
+    const receipt=await receiptResponse.json();
+    assert.equal(receipt.soldCount,2);
+    assert.equal(receipt.coinsAwarded,batch.proceeds);
+    assert.equal(receipt.inventory.parts,batch.parts);
+    assert.equal(receipt.inventory.coins,batch.coins+batch.proceeds);
+    for(const id of saleLines)assert.equal(receipt.inventory.hangar.items[id]||0,batch.owned[id]-1);
+    await page.reload();
+    await waitFor(()=>ready&&!!account.profile&&!!account.inventory);
+    const persisted=await page.evaluate(()=>account.request('/inventory'));
+    assert.equal(persisted.coins,receipt.inventory.coins);
+    for(const id of saleLines)assert.equal(persisted.hangar.items[id]||0,batch.owned[id]-1);
     require('node:fs').mkdirSync('test-results',{recursive:true});
     require('node:fs').writeFileSync('test-results/latest-pilot.json',JSON.stringify({username,coins:await page.evaluate(async()=>(await account.request('/profile')).coins)}));
     assert.deepEqual(errors,[]);
-    console.log('Account, verified campaign, forged and repeated settlement, purchases, gear, verified survival extraction, and risk loss passed.');
+    console.log('Account, verified campaign, forged and repeated settlement, purchases, gear, verified survival extraction, risk loss, and a persisted UI bulk sale passed.');
   }finally{await browser.close();}
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

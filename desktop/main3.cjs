@@ -57,7 +57,7 @@ async function connectUpdates(view,publisher){
     discard:updates.discard,verify,
     async confirm(version){
       if(!live||closing||!await atHome())return false;
-      const answer=await dialog.showMessageBox(window,{type:'question',title:'Patrol 4',
+      const answer=await dialog.showMessageBox(window,{type:'question',title:'Patrol '+current,
         message:'保存进度并安装 v'+version+'？',detail:'游戏会先关闭本机服务并备份存档，再打开安装程序。你也可以稍后继续。',
         buttons:['稍后','保存并安装'],defaultId:0,cancelId:0,noLink:true});
       return answer.response===1;
@@ -150,7 +150,7 @@ async function start(){
       }catch(error){console.error('Unable to confirm progress save',error.message);}
       finally{clearTimeout(timeout);}
       if(!saved&&!hidden){
-        const result=await dialog.showMessageBox(window,{type:'warning',title:'Patrol 4.0',
+        const result=await dialog.showMessageBox(window,{type:'warning',title:'Patrol '+current,
           message:'最新进度尚未保存。返回游戏重试，还是放弃这次未保存的更改？',
           buttons:['返回游戏','仍然退出'],defaultId:0,cancelId:0,noLink:true});
         if(result.response!==1) return;

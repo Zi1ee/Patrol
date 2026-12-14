@@ -1,18 +1,28 @@
 package com.patrol;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.Random;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.UUID;
+import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.persistence.*;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.http.HttpStatus;
@@ -28,6 +38,10 @@ class InventoryApi {
     record Order(String requestId,String action,String item,int quantity,String currency,String aircraft) {
         Order(String requestId,String action,String item,int quantity){this(requestId,action,item,quantity,null,null);}
     }
+    record BatchLine(String item,int quantity,int owned) { }
+    record BatchSale(String requestId,List<BatchLine> items,Long expectedCoins) { }
+    record BatchResult(Stock inventory,int coinsAwarded,int soldCount) { }
+    static final int MAX_BATCH_LINES=64, MAX_BATCH_BODY=16*1024, MAX_BATCH_QUANTITY=10000;
     record Offer(String id,int coins,int diamonds,boolean purchased) { }
     record Price(int coins,int parts) { }
     record OfferTerms(String id,int coins,int diamonds) { }
@@ -56,8 +70,9 @@ class InventoryApi {
     record Stock(Hangar hangar,int coins,int diamonds,int parts,List<Offer> offers,Instant resetAt,
                  Map<String,Price> upgradeCosts,Map<String,Integer> cosmeticPrices) { }
     private final Inventory inventory;
+    private final ObjectMapper json;
 
-    InventoryApi(Inventory inventory){this.inventory=inventory;}
+    InventoryApi(Inventory inventory,ObjectMapper json){this.inventory=inventory;this.json=json;}
 
     @GetMapping Stock stock(@AuthenticationPrincipal PatrolSecurity.Pilot pilot){return inventory.stock(pilot.id);}
 
@@ -69,6 +84,39 @@ class InventoryApi {
         try{if(!UUID.fromString(input.requestId()).toString().equals(input.requestId())) throw new IllegalArgumentException();}
         catch(IllegalArgumentException|NullPointerException error){throw new Rejected("invalid_order");}
         return inventory.order(pilot.id,input);
+    }
+
+    @PostMapping(value="/batch-sell",consumes="application/json")
+    ResponseEntity<?> batchSell(@AuthenticationPrincipal PatrolSecurity.Pilot pilot,HttpServletRequest request){
+        var sale=readBatch(request);
+        try{return ResponseEntity.ok(inventory.batchSell(pilot.id,sale));}
+        catch(Rejected error){
+            if(!"batch_stale".equals(error.getMessage()))throw error;
+            // batchSell has already rolled back (the transaction is on the service).
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(
+                Map.of("code","batch_stale","inventory",inventory.stock(pilot.id)));
+        }
+    }
+
+    private BatchSale readBatch(HttpServletRequest request){
+        try {
+            var bytes=request.getInputStream().readNBytes(MAX_BATCH_BODY+1);
+            if(bytes.length>MAX_BATCH_BODY)throw new Rejected("invalid_order");
+            JsonNode root=json.readerFor(JsonNode.class).with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+                .with(JsonParser.Feature.STRICT_DUPLICATE_DETECTION).readValue(bytes);
+            if(root==null||!root.isObject()||!root.path("requestId").isTextual()||
+                !root.path("expectedCoins").isIntegralNumber()||!root.path("expectedCoins").canConvertToLong()||
+                !root.path("items").isArray()||root.path("items").size()>MAX_BATCH_LINES)throw new Rejected("invalid_order");
+            var lines=new ArrayList<BatchLine>();
+            for(var line:root.path("items")){
+                var quantity=line.path("quantity");var owned=line.path("owned");
+                if(!line.isObject()||!line.path("item").isTextual()||
+                    !quantity.isIntegralNumber()||!quantity.canConvertToInt()||
+                    !owned.isIntegralNumber()||!owned.canConvertToInt())throw new Rejected("invalid_order");
+                lines.add(new BatchLine(line.path("item").textValue(),quantity.intValue(),owned.intValue()));
+            }
+            return new BatchSale(root.path("requestId").textValue(),lines,root.path("expectedCoins").longValue());
+        }catch(IOException error){throw new Rejected("invalid_order");}
     }
 
     @ExceptionHandler(Rejected.class)
@@ -204,7 +252,11 @@ class InventoryApi {
         }
 
         static void give(Map<String,Integer> inventory,String item,int quantity){
-            if(quantity>0) inventory.put(item,Math.min(9999,inventory.getOrDefault(item,0)+quantity));
+            if(quantity<=0)return;
+            int owned=inventory.getOrDefault(item,0);
+            // Unwinding an older saved reservation can exceed the ordinary acquisition limit.
+            // Never truncate already owned items when applying a subsequent capped grant.
+            if(owned<9999)inventory.put(item,(int)Math.min(9999L,owned+(long)quantity));
         }
 
         @Transactional
@@ -315,7 +367,7 @@ class InventoryApi {
                 case "sell" -> {
                     if(itemData==null||!itemData.has("mods")) throw new Rejected("invalid_item");
                     takeUnequipped(stock,item,count);
-                    player.coins+=(int)Math.floor(itemData.path("price").asInt()*catalog.economy.path("sellRate").asDouble())*count;
+                    player.coins=checkedCredit(player,unitSale(itemData)*count);
                 }
                 case "craft" -> {
                     if(itemData==null||!itemData.path("recipe").isArray()) throw new Rejected("invalid_item");
@@ -347,6 +399,76 @@ class InventoryApi {
             updates.put("set",tags.values().stream().mapToInt(Integer::intValue).max().orElse(0));
             goals.event(id,updates);
             return snapshot(player,updated,market);
+        }
+
+        private long unitSale(JsonNode gear){
+            return (long)Math.floor(gear.path("price").asInt()*catalog.economy.path("sellRate").asDouble());
+        }
+
+        private static int checkedCredit(PlayerAccount player,long change){
+            if(change<0||change>(long)Integer.MAX_VALUE-player.coins)throw new Rejected("storage_full");
+            return (int)(player.coins+change);
+        }
+
+        private static List<BatchLine> checkedLines(BatchSale sale){
+            if(sale==null||sale.items()==null||sale.items().isEmpty()||sale.items().size()>MAX_BATCH_LINES||
+                sale.expectedCoins()==null||sale.expectedCoins()<0)throw new Rejected("invalid_order");
+            try{if(!UUID.fromString(sale.requestId()).toString().equals(sale.requestId()))throw new IllegalArgumentException();}
+            catch(IllegalArgumentException|NullPointerException error){throw new Rejected("invalid_order");}
+            var ids=new HashSet<String>();
+            for(var line:sale.items()){
+                if(line==null||line.item()==null||!line.item().matches("[a-z]{3,24}")||!ids.add(line.item())||
+                    line.owned()<1||line.owned()>MAX_BATCH_QUANTITY||line.quantity()<1||line.quantity()>line.owned())throw new Rejected("invalid_order");
+            }
+            return sale.items().stream().sorted(Comparator.comparing(BatchLine::item)).toList();
+        }
+
+        private static String batchFingerprint(long expected,List<BatchLine> lines){
+            var canonical=new StringBuilder().append(expected);
+            for(var line:lines)canonical.append(':').append(line.item()).append(':').append(line.quantity()).append(':').append(line.owned());
+            try {
+                return "batch-sell:"+HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(canonical.toString().getBytes(StandardCharsets.UTF_8)));
+            }catch(NoSuchAlgorithmException impossible){throw new IllegalStateException(impossible);}
+        }
+
+        @Transactional
+        public BatchResult batchSell(String id,BatchSale sale){
+            var lines=checkedLines(sale);
+            String fingerprint=batchFingerprint(sale.expectedCoins(),lines);
+            int soldCount=lines.stream().mapToInt(BatchLine::quantity).sum();
+            var player=players.findForUpdate(id).orElseThrow();
+            String key=id+':'+sale.requestId();
+            var previous=receipts.findById(key).orElse(null);
+            var stock=hangar(player);
+            var now=Instant.now();
+            if(previous!=null){
+                if(!previous.command.equals(fingerprint))throw new Rejected("invalid_order");
+                // soldCount is derived from the exact fingerprint-matched prior request.
+                return new BatchResult(snapshot(player,stock,daily(player,stock,now)),previous.coinDelta,soldCount);
+            }
+            long award=0;
+            for(var line:lines){
+                String item=line.item();
+                var gear=catalog.items.get(item);
+                if(gear==null||!gear.has("mods"))throw new Rejected("invalid_item");
+                if(stock.locked().contains(item))throw new Rejected("item_locked");
+                // Bulk sale is deliberately stricter than single sale: even spare
+                // copies of an equipped gear ID do not belong in a batch.
+                if(stock.fitted().contains(item))throw new Rejected("item_equipped");
+                if(stock.items().getOrDefault(item,0)!=line.owned())throw new Rejected("batch_stale");
+                award+=unitSale(gear)*line.quantity();
+            }
+            if(award!=sale.expectedCoins())throw new Rejected("batch_stale");
+            int wallet=checkedCredit(player,award);
+            for(var line:lines) take(stock.items(),line.item(),line.quantity());
+            player.coins=wallet;
+            save(player,stock);
+            var receipt=new EconomyReceipt();
+            receipt.id=key;receipt.playerId=id;receipt.command=fingerprint;
+            receipt.coinDelta=(int)award;receipt.createdAt=now;
+            receipts.save(receipt);
+            return new BatchResult(snapshot(player,stock,daily(player,stock,now)),receipt.coinDelta,soldCount);
         }
 
         private static void takeUnequipped(Hangar stock,String item,int count){

@@ -11,6 +11,18 @@ const fieldBay=(()=>{
     {id:-3,key:'repairs',icon:'repairkit',title:['Health kit','维修血包'],pack:1,cost:24},
     {id:-4,key:'stars',icon:'tracker',title:['Star seekers','追踪导弹'],pack:2,cost:35}
   ];
+  // Keep opening resources and the first resupply unchanged; later relief
+  // is still useful without accumulating at the old linear pace.
+  const budgetRows=Object.freeze([
+    [8,30,0,0,0,0,0,0,0,0],
+    [8,30,30,.055,5,48,3,2,14,20],
+    [7,24,26,.042,4,42,3,2,12,18],
+    [6,21,22,.032,3,36,2,1,10,14],
+    [5,18,20,.025,3,32,2,1,8,12]
+  ].map(([pickup,kill,stage,turn,hp,ammo,reserve,stars,shield,fuel])=>
+    Object.freeze({pickup,kill,stage,turn,hp,ammo,reserve,stars,shield,fuel})));
+  const budget=stage=>budgetRows[clamp(Math.trunc(Number(stage))||0,0,4)];
+  const rankFactor=rank=>[0,.25,.46,.64,.80][clamp(Math.trunc(Number(rank))||0,0,4)];
   const enabled=r=>!!r&&r.config.mode==='survival'&&!!r.expedition&&!r.expedition.exercise;
   function init(r){
     const s=r.expedition;
@@ -29,7 +41,7 @@ const fieldBay=(()=>{
     s.cargo.forEach((id,i)=>{
       const rank=s.ranks[i]||0;
       if(!rank)return;
-      for(const [k,v] of Object.entries(patrolCatalog.items[id].mods))mods[k]=(mods[k]||0)+v*rank/4;
+      for(const [k,v] of Object.entries(patrolCatalog.items[id].mods))mods[k]=(mods[k]||0)+v*rankFactor(rank);
     });
     const b=r.build=loadout.combat(r.loadout,mods);
     ship.maxHp=b.hp;
@@ -42,14 +54,14 @@ const fieldBay=(()=>{
     r.ward=charges(r.ward,'ward');r.bumpShield=charges(r.bumpShield,'bump');
     retain(r);
   }
-  function resupply(r){
-    const s=r.expedition;
-    s.credits+=30;s.temporary.turn+=.055;s.temporary.hp=(s.temporary.hp||0)+5;
+  function resupply(r,stage){
+    const s=r.expedition,b=budget(stage);
+    s.credits+=b.stage;s.temporary.turn+=b.turn;s.temporary.hp=(s.temporary.hp||0)+b.hp;
     rebuild(r);
-    r.ammo=Math.min(r.build.ammo,r.ammo+48);
-    r.reserve=Math.min(r.build.missiles,r.reserve+3);
-    r.repairs=Math.min(4,r.repairs+1);s.stars=Math.min(6,s.stars+2);
-    r.shield=Math.min(62,r.shield+14);ship.fuel=Math.min(100,ship.fuel+20);
+    r.ammo=Math.min(r.build.ammo,r.ammo+b.ammo);
+    r.reserve=Math.min(r.build.missiles,r.reserve+b.reserve);
+    r.repairs=Math.min(4,r.repairs+1);s.stars=Math.min(6,s.stars+b.stars);
+    r.shield=Math.min(62,r.shield+b.shield);ship.fuel=Math.min(100,ship.fuel+b.fuel);
   }
   function related(s,slot){
     const component=s.cargo[slot];
@@ -65,7 +77,7 @@ const fieldBay=(()=>{
   function pickup(r,item,count){
     const s=r.expedition;
     for(let i=0;i<count;i++){s.cargo.push(item);s.ranks.push(0);}
-    s.credits+=count*8;
+    s.credits+=count*budget(s.stage).pickup;
     const name=survival.lootName,links=related(s,s.cargo.length-1),available=links.filter(x=>x.ready);
     s.hint=available.length?word('Ready: ','可合成：')+available.map(x=>name(x.id)).join(' / '):
       links.length?links.map(x=>name(x.id)+word(' needs ',' 还差 ')+name(x.other)).join(' · '):
@@ -124,5 +136,5 @@ const fieldBay=(()=>{
   function replayCommand(r,code){
     return game.playing&&r===game.run&&r.config.formal&&apply(r,code);
   }
-  return {enabled,init,retain,rebuild,resupply,pickup,related,ready,shop,quote,submit,replayCommand};
+  return {enabled,init,retain,rebuild,resupply,budget,rankFactor,pickup,related,ready,shop,quote,submit,replayCommand};
 })();

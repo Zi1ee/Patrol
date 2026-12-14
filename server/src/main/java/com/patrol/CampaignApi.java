@@ -158,10 +158,10 @@ class CampaignApi {
                 String key=player+':'+level;
                 var row=progress.findById(key).orElseGet(CampaignProgress::new);
                 if(row.stars==0) {
-                    coins+=level<=5?reward("cadetBase")+level*reward("cadetStep"):Math.min(reward("cap"),reward("base")+level*reward("step"));
-                    xp+=reward("baseXp")+level*reward("xpStep");
+                    coins+=level<=5?reward("cadetBase")+level*reward("cadetStep"):Math.min(reward("cap"),reward("base")+RewardGrowth.chapterGrowth(level,reward("step")));
+                    xp+=reward("baseXp")+RewardGrowth.chapterGrowth(level,reward("xpStep"));
                     account.parts+=level%5==0?reward("chapterParts"):reward("parts");
-                    if(level%5==0){coins+=reward("chapterBase")+level*reward("chapterStep");diamonds+=reward("chapterGems")+level/5;}
+                    if(level%5==0){coins+=reward("chapterBase")+RewardGrowth.chapterGrowth(level,reward("chapterStep"));diamonds+=reward("chapterGems")+Math.min(4,level/5);}
                 }
                 if(stars==3&&row.stars<3){coins+=reward("threeStars");diamonds+=1;xp+=reward("starsXp");}
                 row.id=key;row.playerId=player;row.levelNumber=level;row.stars=Math.max(row.stars,stars);

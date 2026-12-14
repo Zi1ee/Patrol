@@ -17,15 +17,33 @@ const state={coins:40000,diamonds:60,parts:20,resetAt:'2099-01-01T00:00:00Z',
     fitted:['alloy','firechip'],locked:[],presets:{},gearLevels:{alloy:3},cosmetics:{},liveries:{sparrow:'default'},skin:'default'}
 };
 const commands=[],receipts=new Set();
-let failFirstProtect=true;
+let failFirstProtect=true,failFirstBatch=true,staleNextBatch=false;
 function response(res,data){res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data));}
 const server=http.createServer(async(req,res)=>{
   if(req.url==='/ui'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});res.end(html);return;}
   if(req.url==='/api/session'){response(res,{header:'x-csrf-token',token:'fixture'});return;}
-  if(req.url!=='/api/inventory'){response(res,[]);return;}
+  if(!['/api/inventory','/api/inventory/batch-sell'].includes(req.url)){response(res,[]);return;}
   if(req.method==='GET'){response(res,state);return;}
   const list=[];for await(const chunk of req)list.push(chunk);
   const order=JSON.parse(Buffer.concat(list));commands.push(order);
+  if(req.url.endsWith('batch-sell')){
+    if(staleNextBatch){
+      staleNextBatch=false;state.hangar.locked.push('tracker');
+      res.writeHead(409,{'Content-Type':'application/json'});res.end(JSON.stringify({code:'batch_stale',inventory:state}));return;
+    }
+    if(!receipts.has(order.requestId)){
+      assert.equal(order.items.length,2);
+      assert(order.expectedCoins>0);
+      for(const {item,quantity,owned} of order.items){
+        assert.equal(state.hangar.items[item],owned);
+        assert.equal(quantity,1);
+        delete state.hangar.items[item];
+      }
+      state.coins+=order.expectedCoins;receipts.add(order.requestId);
+    }
+    if(failFirstBatch){failFirstBatch=false;res.writeHead(503,{'Content-Type':'application/json'});res.end(JSON.stringify({code:'upstream_retry'}));return;}
+    response(res,{inventory:state,coinsAwarded:order.expectedCoins,soldCount:2});return;
+  }
   if(!receipts.has(order.requestId)){
     receipts.add(order.requestId);
     const bay=state.hangar;
@@ -74,7 +92,7 @@ async function main(){
     await target.scrollIntoViewIfNeeded();
     await target.click({button:'right'});
     const menu=page.locator('#market4-menu');
-    assert.equal(await menu.locator('[role=menuitem]').count(),5);
+    assert.equal(await menu.locator('[role=menuitem]').count(),6);
     await page.keyboard.press('End');assert(await page.evaluate(()=>document.activeElement.dataset.market4==='compare'));
     await page.keyboard.press('Escape');assert.equal(await menu.isVisible(),false);
     assert(await target.evaluate(node=>node===document.activeElement));
@@ -90,6 +108,49 @@ async function main(){
     assert.equal(commands.length,2);assert.equal(commands[0].requestId,commands[1].requestId);
     assert.equal(await spares.evaluate(el=>el.scrollTop),pos);
     assert.equal(await target.evaluate(node=>node===document.activeElement),true);
+    await page.mouse.move(0,0);
+    await target.hover();const tip=page.locator('[data-gear-tip]');
+    await tip.waitFor();assert((await tip.innerText()).length>0);
+    await page.mouse.move(0,0);await tip.waitFor({state:'hidden'});
+    await target.press('Shift+F10');await menu.locator('[data-market4=compare]').click();
+    assert.equal(await page.locator('[data-gear-row=repair] [data-market4=compare-pick]').count(),0);
+    await page.locator('[data-gear-row=plate] [data-market4=compare-pick]').click();
+    await page.locator('.market4-compare41 table').waitFor();
+    await page.keyboard.press('Escape');assert.equal(await page.locator('.market4-compare41').count(),0);
+    const alloy=page.locator('[data-gear-side=fitted][data-gear-row=alloy] button[data-market4=context]');
+    await alloy.press('Shift+F10');
+    assert.match(await menu.locator('[data-market4=upgrade]').innerText(),/200 金币/);
+    await page.keyboard.press('Escape');
+    assert.match(await page.locator('[data-gear-counts]').innerText(),/装备总数/);
+    await page.locator('[data-market4=batch-start]').click();
+    assert.equal(await page.locator('[data-batch-check=repair],[data-batch-check=alloy]').count(),0);
+    for(const id of ['plate','feeder'])await page.locator('[data-batch-check='+id+']').check();
+    const before=commands.length;
+    const expected=await page.evaluate(()=>['plate','feeder'].reduce((n,id)=>n+Math.floor(patrolCatalog.items[id].price*patrolCatalog.economy.sellRate),0));
+    await page.locator('[data-market4=batch-review]').click();
+    assert.match(await page.locator('#pilot-prompt').innerText(),new RegExp(expected+' 金币'));
+    await page.locator('#pilot-prompt [data-prompt-answer=no]').click();
+    assert.equal(commands.length,before);
+    for(let attempt=0;attempt<2;attempt++){
+      await page.locator('[data-market4=batch-review]').click();
+      await page.locator('#pilot-prompt [data-prompt-answer=yes]').click();
+      await page.waitForFunction(()=>!account.inventoryPending);
+    }
+    await page.locator('[data-market4=batch-start]').waitFor();
+    assert.equal(commands.at(-1).requestId,commands.at(-2).requestId);
+    assert.equal(commands.at(-1).expectedCoins,expected);
+    assert.equal(await page.locator('[data-gear-row=plate]').count(),0);
+    await page.locator('[data-market4=batch-start]').click();
+    for(const id of ['tracker','rounds'])await page.locator('[data-batch-check='+id+']').check();
+    staleNextBatch=true;
+    const staleAt=commands.length;
+    await page.locator('[data-market4=batch-review]').click();
+    await page.locator('#pilot-prompt [data-prompt-answer=yes]').click();
+    await page.waitForFunction(()=>account.inventory.hangar.locked.includes('tracker'));
+    await page.locator('[data-batch-check=tracker]').waitFor({state:'detached'});
+    assert(await page.locator('[data-batch-check=rounds]').isChecked());
+    assert.equal(commands.length,staleAt+1,'new stock is not submitted without consent');
+    await page.locator('[data-market4=batch-cancel]').click();
     await snap('patrol4-warehouse');
     const moved=page.locator('[data-gear-row=tank][data-gear-side=spare] [data-market4=context]');
     await moved.focus();await page.keyboard.press('Shift+F10');await menu.locator('[data-market4=toggle]').click();
@@ -154,7 +215,7 @@ async function main(){
     await page.evaluate(()=>Promise.all([account.mutateInventory({action:'protect',item:'alloy'}),account.mutateInventory({action:'protect',item:'alloy'})]));
     assert.equal(commands.length,tracked+1,'identical pending edits coalesce into one POST');
     assert.deepEqual(errors,[]);
-    console.log('Pass: right-click and keyboard menu; ambiguous response order retry; retained focus and scroll; daily sold slot; per-aircraft cosmetic preview, cancel and unlock; three narrow layouts.');
+    console.log('Pass: transient properties, keyboard/right-click upgrade, A/B comparison, bulk cancellation, idempotent retry and stale quote review, retained scroll/focus, daily offers, cosmetic preview/unlock and narrow layouts.');
   }finally{await browser.close();}
 }
 main().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>server.close());

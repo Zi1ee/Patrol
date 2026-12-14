@@ -1,6 +1,6 @@
 'use strict';
 // Windows-only isolated regression. Set PATROL_SETUP_TEST_ROOT to this script's directory.
-// Requires build/test-preview4.exe, build/test-preview5.exe and sibling Patrol/node_modules.
+// Requires fixture-only 4.0 and 4.1 setup executables and local playwright-core.
 const { strict: assert } = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -13,7 +13,7 @@ const root = fs.realpathSync.native(process.env.PATROL_SETUP_TEST_ROOT);
 assert.equal(root.toLowerCase(), fs.realpathSync.native(__dirname).toLowerCase());
 assert.match(root, /^E:\\/i, 'Fixture must install and save only on E:');
 const setup = n => path.join(root, 'build', 'test-preview' + n + '.exe');
-for (const n of [5, 40]) {
+for (const n of [40, 41]) {
   assert(fs.lstatSync(setup(n)).isFile(), 'A fixture-only setup executable is required: ' + setup(n));
 }
 const { _electron } = require('playwright-core');
@@ -38,7 +38,7 @@ for (const [file, content] of manualFiles) fs.writeFileSync(file, content, { fla
 const checkManual = () => {
   for (const [file, content] of manualFiles) assert.equal(fs.readFileSync(file, 'utf8'), content);
 };
-const expected = n => n === 5 ? '3.0.0-preview.5' : '4.0.0';
+const expected = n => n === 40 ? '4.0.0' : '4.1.0';
 const installed = () => JSON.parse(fs.readFileSync(path.join(state, 'install.json'), 'utf8'));
 const hash = file => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 const user = 'fixture_' + randomBytes(4).toString('hex');
@@ -60,6 +60,7 @@ function mustInstall(n, extra) {
   assert.equal(installed().Version, expected(n));
   assert.equal(installed().Path.toLowerCase(), program.toLowerCase());
   checkManual();
+  return result;
 }
 async function open(n) {
   assert(fs.realpathSync.native(game).toLowerCase().startsWith(fixture.toLowerCase() + '\\'));
@@ -127,13 +128,13 @@ async function assertPrefs() {
   assert.deepEqual(actual, {tutorial:8, hud:1.2});
 }
 async function main() {
-  mustInstall(5);
-  await open(5);
+  mustInstall(40);
+  await open(40);
   await sign(true);
-  const denied = run(40, ['clean']);
+  const denied = run(41);
   assert.equal(denied.ok, false, 'Upgrade must not run while the fixture game is open');
-  assert.match(denied.error || '', /退出\s*Patrol 3|close(?:\s+the)?\s+game/i);
-  assert.equal(installed().Version, expected(5));
+  assert.match(denied.error || '', /\u9000\u51fa\s*Patrol 3|close(?:\s+the)?\s+game/i);
+  assert.equal(installed().Version, expected(40));
   assert.equal(await page.evaluate(() => account.profile.username), user);
   await page.evaluate(async () => {
     options.hudMap = 1.2;
@@ -145,30 +146,35 @@ async function main() {
   const before=await snapshot();
   await close();
   const previousHash = hash(db);
-  const fault = run(40, ['clean','fail-after-swap']);
+  const oldGameHash=hash(game);
+  const fault = run(41, ['fail-after-swap']);
   assert.equal(fault.ok,false,'The fixture intentionally interrupts the program-directory swap');
   assert.match(fault.error || '', /Injected transaction failure/);
-  assert.equal(installed().Version,expected(5));
+  assert.equal(installed().Version,expected(40));
   assert.equal(hash(db),previousHash,'Rollback must not write the game database');
   checkManual();
-  mustInstall(40, ['clean']);
+  assert.equal(hash(game),oldGameHash,'Failure must restore the exact old launch executable');
+  const upgrade=mustInstall(41);
+  assert.equal(upgrade.retained,program+'.previous-managed');
+  assert.equal(hash(path.join(upgrade.retained,'Patrol 3.exe')),oldGameHash,'Managed rollback must remain a complete launchable program');
+  assert.ok(fs.statSync(path.join(upgrade.retained,'resources','server.jar')).isFile(),'Managed rollback dependencies remain');
   assert.equal(hash(db), previousHash, 'Installer must not write the game save');
-  await open(40);
-  const rollback = path.join(backups, 'before-'+expected(40)+'-'+previousHash+'.mv.db');
+  await open(41);
+  const rollback = path.join(backups, 'before-'+expected(41)+'-'+previousHash+'.mv.db');
   assert(fs.lstatSync(rollback).isFile(), 'Managed app must make a pre-upgrade H2 backup');
   assert.equal(hash(rollback), previousHash);
   await sign(false);
   await assertPrefs();
   assert.deepEqual(await snapshot(),before,'Pilot and carried inventory must survive schema migration');
   await close();
-  await open(40);
+  await open(41);
   await sign(false);
   await assertPrefs();
   assert.deepEqual(await snapshot(),before,'Pilot and carried inventory must survive schema migration');
   await close();
   assert.deepEqual(pageErrors, []);
   checkManual();
-  console.log(JSON.stringify({ok:true,fixture,tests:'Preview 5 running game refused; 3.0.0-preview.5 → 4.0.0 at same E: path; same account, lesson and HUD settings after relaunch; injected install rollback and unchanged database; matching H2 backup; fixture manual files preserved.'}));
+  console.log(JSON.stringify({ok:true,fixture,tests:'4.0 running game refused; 4.0.0 -> 4.1.0 at same E: path; same account, lesson and HUD settings after relaunch; injected install rollback and unchanged database; matching H2 backup; intact single managed rollback; fixture manual files preserved.'}));
 }
 main().catch(async error => {
   await close().catch(() => {});

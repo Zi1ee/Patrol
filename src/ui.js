@@ -262,7 +262,7 @@ const ui=(()=>{
     const [title,body]=contents(view);
     el.dataset.view=view;
     el.classList.toggle('narrow',!['setup','mode-rules','settings','map','controls','lessons','campaign','hangar','survival-prep','achievements','warehouse','account-warehouse','shop','mailbox','coins','diamonds'].includes(view));
-    el.innerHTML='<header class="dialog-head"><div><small>PATROL 4.0</small><h2 id="dialog-title">'+esc(title)+'</h2></div>'+
+    el.innerHTML='<header class="dialog-head"><div><small>PATROL 4.1</small><h2 id="dialog-title">'+esc(title)+'</h2></div>'+
       (view==='result'||view==='account'&&account.locked?'':'<button type="button" class="close" aria-label="'+word('Close','关闭')+'" data-cmd="back">×</button>')+'</header><div class="dialog-body">'+body+'</div>';
     if(view==='settings') desktopUpdates.paint();
     if(view==='map') game.renderRadar($('#tactical-map'),true);

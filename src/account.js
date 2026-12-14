@@ -45,6 +45,7 @@ const account=(()=>{
       const message=await response.json().catch(()=>null);
       const error=Error(message?.code||(response.status===401||response.status===403?'login_required':'unreachable'));
       error.ambiguousWrite=response.status>=500||response.status===408;
+      if(path==='/inventory/batch-sell'&&message?.code==='batch_stale'&&message.inventory?.hangar)error.inventory=message.inventory;
       throw error;
     }
     if(response.status===204||response.status===201)return null;
@@ -127,7 +128,9 @@ const account=(()=>{
           if(key==='tutorial3') pushPreferences();
           else {showSave('saving');timer=setTimeout(pushPreferences,260);}
         });
-        await Promise.all([loadCampaign(),loadInventory(),loadSurvival(),loadGoals()]);refreshPlayer();ui.close();
+        // An incompatible older sortie may return the issued gear; fetch stock only after that transaction.
+        await loadSurvival();
+        await Promise.all([loadCampaign(),loadInventory(),loadGoals()]);refreshPlayer();ui.close();
       }
       errorCode='';
     }catch(error){errorCode=error.message;}
@@ -248,9 +251,15 @@ const account=(()=>{
     return api.inventory;
   }
   async function mutateInventory({action,item,quantity=1,aircraft,currency}){
+    return writeInventory('/inventory',{action,item,quantity,...(aircraft?{aircraft}:{}),...(currency?{currency}:{})});
+  }
+  async function sellInventoryBatch({items,expectedCoins}){
+    const sorted=items.map(({item,quantity,owned})=>({item,quantity,owned})).sort((a,b)=>a.item.localeCompare(b.item));
+    return writeInventory('/inventory/batch-sell',{items:sorted,expectedCoins},true);
+  }
+  async function writeInventory(route,order,batch=false){
     if(!api.profile)throw Error('login_required');
-    const order={action,item,quantity,...(aircraft?{aircraft}:{}),...(currency?{currency}:{})};
-    const signature=JSON.stringify(order);
+    const signature=route+JSON.stringify(order);
     if(inventoryWrite){
       if(inventoryWrite.signature!==signature)throw Error('order_pending');
       return inventoryWrite.promise;
@@ -262,15 +271,18 @@ const account=(()=>{
     inventoryWrite=token;
     token.promise=(async()=>{
       try{
-        const model=await request('/inventory',{method:'POST',data:{...order,requestId}});
+        const result=await request(route,{method:'POST',data:{...order,requestId}});
+        const model=batch?result.inventory:result;
         if(epoch!==inventoryEpoch||inventoryWrite!==token)throw Error('login_required');
         inventoryVersion++;
         inventoryRetries.delete(signature);
-        return applyInventory(model);
+        applyInventory(model);
+        return batch?result:model;
       }catch(error){
         if(epoch===inventoryEpoch&&inventoryWrite===token){
           if(error.message==='unreachable'||error.ambiguousWrite)inventoryRetries.set(signature,requestId);
           else inventoryRetries.delete(signature);
+          if(batch&&error.inventory){inventoryVersion++;applyInventory(error.inventory);}
         }
         if(error.ambiguousWrite)throw Error('unreachable');
         throw error;
@@ -361,5 +373,5 @@ const account=(()=>{
       if(errorCode==='login_required') session=null;
     }finally{pending=false;if(ui.view==='account') ui.redraw();}
   });
-  return Object.assign(api,{connect,contents,command,request,saveIndicator,flushPreferences,pendingGoals,awards,rewardClick,loadGoals,launchCampaign,settleCampaign,loadInventory,mutateInventory,launchSurvival,abandonSurvival});
+  return Object.assign(api,{connect,contents,command,request,saveIndicator,flushPreferences,pendingGoals,awards,rewardClick,loadGoals,launchCampaign,settleCampaign,loadInventory,mutateInventory,sellInventoryBatch,launchSurvival,abandonSurvival});
 })();

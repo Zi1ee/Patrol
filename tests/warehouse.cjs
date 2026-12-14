@@ -83,15 +83,17 @@ async function main(){
     let peak=0;const samples=[];
     for(let frame=0;frame<60*205&&game.playing;frame++){
       if(frame===60*130){game.togglePause();fieldBay.submit(r,-5);game.togglePause();}
-      if(frame%60===0&&ship.alive){
+      if(frame<60*187&&frame%60===0&&ship.alive){
          if(ship.hp<78&&r.repairs)game.perform('repair');
          if(s.stars&&game.enemies().length){if(!r.target?.alive)game.perform('target');game.perform('discard');}
          if((s.stars<1||!r.repairs)&&s.credits>35){
            game.togglePause();if(s.stars<1)fieldBay.submit(r,-4);if(!r.repairs)fieldBay.submit(r,-3);game.togglePause();
          }
       }
-      // Closing the shop clears held inputs. Press again after the last stop.
-      if(frame===60*197)game.perform('extract');
+      // Keep Q held for the fourth gate. Stop purchasing before that gate
+      // so the fixture is not tied to one pre-balance store opening frame.
+      if(frame===60*187) game.perform('extract');
+      if(frame>=60*187&&s.inExit) game.perform('brake');
       flightTick();game.release('repair');game.release('target');game.release('discard');
       peak=Math.max(peak,game.enemies().length);
       if([0,59,117,175].includes(frame/60))samples.push({wave:r.wave,time:r.time,turn:r.build.turn,ammo:r.ammo,kits:r.repairs,reserve:r.reserve,credits:s.credits});

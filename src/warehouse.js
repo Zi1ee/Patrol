@@ -61,7 +61,7 @@ const warehouse=(()=>{
       if(id){
         const links=fieldBay.related(s,slot);
         const stats=Object.entries(patrolCatalog.items[id]?.mods||{}).map(([key,value])=>word(...loadout.labels[key])+
-          (value>0?' +':' ')+Number((value*(rank||1)/4).toFixed(3))).join(' · ');
+          (value>0?' +':' ')+Number((value*fieldBay.rankFactor(rank||1)).toFixed(3))).join(' · ');
         html+='<h3>'+icon(id)+esc(name(id))+(rank?' +'+rank:'')+'</h3><p>'+
           (id==='parts'?word('Extract for crafting in the hangar.','撤离带回，用于机库内的装备合成。'):
             word(rank?'Field bonus: ':'First upgrade: ',rank?'局内加成：':'首次强化：')+esc(stats))+'</p>'+
@@ -77,7 +77,11 @@ const warehouse=(()=>{
       }else html+='<p>'+word('Fly near purple crates to fill a slot.','靠近紫色补给箱自动拾取物品。')+'</p>';
       html+='</section></div><p class="bay-note">'+word('Upgrade up to +4. Crafting consumes two items. Extract to keep base gear; upgrades and slots reset.','可强化至 +4。合成消耗两件材料；撤离只带回基础物品，强化与扩容仅本局有效。')+'</p>';
     }
-    html+='<p class="bay-feedback" role="status">'+esc(feedback||word('Pickup +8 / item · Kill +30 · Stage +30. No permanent currency.','每拾取一件货物 +8 分 · 击毁 +30 分 · 进入新阶段 +30 分'))+'</p></div>';
+    const budget=fieldBay.budget(s.stage), next=fieldBay.budget(s.stage+1);
+    const stage=(s.stage<4?word(' · Next stage +',' · 下一阶段 +')+next.stage:'');
+    html+='<p class="bay-feedback" role="status">'+esc(feedback||
+      word('Pickup +','拾取 +')+budget.pickup+word(' / item · Kill +',' 分 / 件 · 击毁 +')+budget.kill+stage+
+      word('. No permanent currency.','。仅本局积分。'))+'</p></div>';
     return [word('Flight paused · Cargo','飞行暂停 · 仓库与补给'),html+nav([button('back',word('Back','返回')),button('resume',word('Resume flight','继续飞行'),'solid')])];
   }
   function click(b,draw){

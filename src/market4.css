@@ -125,3 +125,24 @@
 }
 @media(pointer:coarse){.market4-more{min-width:42px;min-height:42px}}
 @media(prefers-reduced-motion:reduce){.market4-shell *{scroll-behavior:auto!important;transition:none!important}}
+.market4-tools,.market4-counts,.market4-row-actions,.market4-batch-fields{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.market4-tools{margin:6px 0}
+.market4-tools h4{margin:0 auto 0 0}
+.market4-counts{margin-right:auto;font-size:12px}
+.market4-counts span{padding:3px 6px;background:#211e2b;border:1px solid #655268}
+.market4-counts b,.market4-compare41 [data-delta="1"]{color:var(--bay-cool)}
+.market4-compare41 [data-delta="-1"]{color:#ffad9f}
+.market4-row-actions{justify-content:end}
+.market4-row-actions .outline,.market4-tools .outline{font-size:12px;padding:5px 7px}
+.market4-batch-fields{flex-wrap:nowrap}
+.market4-batch-fields input[type=checkbox]{min-width:1.1rem;min-height:1.1rem;accent-color:#9ce5d5}
+.market4-batch-fields input[type=number]{width:3.8rem;min-width:0}
+.market4-gear-tip{position:fixed;z-index:5;max-width:min(320px,calc(100vw - 16px));padding:7px 9px;color:#f7efec;font-size:12px;line-height:1.55;background:#281e2c;border:1px solid #a288a2;box-shadow:3px 4px #110e17b8;pointer-events:none;overflow-wrap:anywhere}
+.market4-gear-tip[hidden]{display:none}
+.market4-context{max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);overflow:auto}
+.market4-context button{white-space:normal}
+.market4-compare41{margin-top:10px;padding:8px 10px;background:#241d2c;border-inline-start:2px solid var(--bay-cool);overflow:auto}
+.market4-compare41 p{margin:7px 0;font-size:12px}
+.market4-compare41 table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:12px}
+.market4-compare41 :is(th,td){border-block-end:1px solid #665168;padding:5px;overflow-wrap:anywhere;text-align:left}
+.market4-compare41 small{display:block;color:var(--bay-muted)}

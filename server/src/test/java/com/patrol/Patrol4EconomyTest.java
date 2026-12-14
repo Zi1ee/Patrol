@@ -52,14 +52,21 @@ class Patrol4EconomyTest {
     }
     @Test void progressAndMessageReadStateAreOneTimeAndPrivate(){
         var a=pilot();var b=pilot();
-        assertThat(mail.view(a.id).unread()).isEqualTo(1);
-        mail.mark(a.id,"release-v4");mail.mark(a.id,"release-v4");
+        // Existing 4.0 saves have this bit set independently of the newer bulletin.
+        a.readMail=1L;players.saveAndFlush(a);
+        var migrated=mail.view(a.id);
+        assertThat(migrated.unread()).isEqualTo(1);
+        assertThat(migrated.messages()).extracting(PilotMailbox.Message::id)
+                .containsExactly("release-v41","release-v4");
+        assertThat(migrated.messages()).extracting(PilotMailbox.Message::read)
+                .containsExactly(false,true);
+        mail.mark(a.id,"release-v41");mail.mark(a.id,"release-v41");
         assertThat(mail.view(a.id).unread()).isZero();
-        assertThat(mail.view(b.id).unread()).isEqualTo(1);
+        assertThat(mail.view(b.id).unread()).isEqualTo(2);
         a=players.findById(a.id).orElseThrow();
         PilotMailbox.award(a,1100);players.saveAndFlush(a);
         assertThat(mail.view(a.id).messages()).extracting(PilotMailbox.Message::id)
-                .containsExactly("level-6","level-5","release-v4");
+                .containsExactly("release-v41","level-6","level-5","release-v4");
         assertThatThrownBy(()->mail.mark(b.id,"level-6")).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
     }
 

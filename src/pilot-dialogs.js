@@ -25,7 +25,7 @@ const pilotDialogs=(()=>{
     if(showing||!queue.length)return;
     showing={...queue.shift(),from:document.activeElement};
     const {kind,opts}=showing;
-    const band=document.createElement('p');band.className='pilot-prompt-tag';band.textContent='PATROL 4.0';
+    const band=document.createElement('p');band.className='pilot-prompt-tag';band.textContent='PATROL 4.1';
     const title=document.createElement('h2');title.id='pilot-prompt-title';
     title.textContent=str(opts.title||copy(kind==='confirm'?'Confirm':'Message',kind==='confirm'?'确认操作':'提示'));
     const desc=document.createElement('p');desc.id='pilot-prompt-body';desc.textContent=str(opts.body);
