@@ -2,13 +2,15 @@
 
 驾驶一架雀鹰，贴着夕阳下的湖面飞进山谷。**Patrol** 是一款像素风街机飞行游戏：你可以自由探索、完成护航任务，也可以在「生存夺宝」里搜集物资。在本局仓库里组合装备、用积分换补给，再带着战利品穿过绿色撤离门。
 
-> **[下载 Patrol 3.0 预览版 5 · Windows x64 单文件 EXE（约 177 MiB）](https://github.com/Zi1ee/Patrol/releases/download/v3.0.0-preview.5/Patrol-3.0.0-preview.5-windows-x64-portable.exe)**　[版本说明与 SHA-256](https://github.com/Zi1ee/Patrol/releases/tag/v3.0.0-preview.5)
+> **[下载 Windows x64 安装版（可选 D / E 盘，约 235 MiB）](https://github.com/Zi1ee/Patrol/releases/download/v3.0.0-preview.5/Patrol-3.0.0-preview.5-windows-x64-choose-folder-setup.exe)** · **[下载单文件便携 EXE（约 177 MiB）](https://github.com/Zi1ee/Patrol/releases/download/v3.0.0-preview.5/Patrol-3.0.0-preview.5-windows-x64-portable.exe)** · [版本说明与 SHA-256](https://github.com/Zi1ee/Patrol/releases/tag/v3.0.0-preview.5)
 >
-> 只需下载这一个 **EXE**，双击即可启动，不用安装或手动解压。电脑需安装 **Edge 或 Chrome**。首次启动可能需要约半分钟。EXE 未做代码签名，Windows 可能显示安全提示。
+> 两个版本均需 Edge 或 Chrome，EXE 未签名，Windows 可能显示安全提示。下载其中一个即可。首次游玩请注册本机账号。
 
-**老玩家升级**：先退出旧游戏，再打开新 EXE。在同一个 Windows 用户下用原游戏账号登录，不用搬动存档。初次游玩可在游戏内注册本机账号；进度不跨设备同步。预览版 4 起可在游戏里检查新版，便携版不会自动安装。
+**需要选盘符、创建桌面快捷方式：使用安装版。** 首装请选择本机 NTFS 磁盘上的新目录，升级沿用原受管目录。安装时可以取消、保留旧版备份，或在新版核验成功后清理安装器管理的旧程序。手动下载的 EXE、ZIP、解压目录及存档不会清理。核实过的旧快捷方式只有确认后才替换，并保留备份。
 
-**备用下载**：[Windows x64 ZIP](https://github.com/Zi1ee/Patrol/releases/download/v3.0.0-preview.5/Patrol-3.0.0-preview.5-windows-x64.zip)。选择 ZIP 时请完整解压，再进入 `Patrol-3` 文件夹双击 `Patrol 3.exe`。
+**只想双击开玩：使用便携 EXE。** 不安装、不需手动解压，也不创建或替换桌面快捷方式。也可用[备用 ZIP](https://github.com/Zi1ee/Patrol/releases/download/v3.0.0-preview.5/Patrol-3.0.0-preview.5-windows-x64.zip)，完整解压后进入 `Patrol-3`，双击 `Patrol 3.exe`。
+
+**老玩家升级**：先退出旧游戏，在同一个 Windows 用户下用原账号登录，不必移动存档，进度不跨设备同步。预览版 4 起可在游戏里检查新版；发现新版后从官方发布页手动下载，不会自动安装。
 
 ## 本版重点：生存夺宝
 
