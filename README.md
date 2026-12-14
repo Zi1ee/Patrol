@@ -1,17 +1,28 @@
-# Patrol 4.0 · Air Combat & Survival
+# Patrol 4.1 · Air Combat & Survival
 
-秋日湖区、风暴航线和新战机。**Patrol** 是一款单人像素街机飞行游戏：可以自在飞行、执行任务、挑战六章三十关，或在生存夺宝中搜集物资并撤离。
+**Patrol** 是单人像素街机飞行游戏。可以在秋日湖区自由飞行，挑战六章三十关，或进入生存夺宝搜集物资并撤离。4.1 改进账号仓库，也放缓了后期数值增长。
 
-> **[下载 Windows x64 安装版 · 可选 D / E 盘](https://github.com/Zi1ee/Patrol/releases/download/v4.0.0/Patrol-4.0.0-windows-x64-choose-folder-setup.exe)** · **[单文件便携 EXE](https://github.com/Zi1ee/Patrol/releases/download/v4.0.0/Patrol-4.0.0-windows-x64-portable.exe)** · [备用 ZIP](https://github.com/Zi1ee/Patrol/releases/download/v4.0.0/Patrol-4.0.0-windows-x64.zip)
+> **[下载 Windows x64 安装版 · 可选 D / E 盘](https://github.com/Zi1ee/Patrol/releases/download/v4.1.0/Patrol-4.1.0-windows-x64-choose-folder-setup.exe)** · **[单文件便携 EXE](https://github.com/Zi1ee/Patrol/releases/download/v4.1.0/Patrol-4.1.0-windows-x64-portable.exe)** · [备用 ZIP](https://github.com/Zi1ee/Patrol/releases/download/v4.1.0/Patrol-4.1.0-windows-x64.zip)
 >
-> [官方发布说明和 SHA-256](https://github.com/Zi1ee/Patrol/releases/tag/v4.0.0) · [玩法与键位](https://github.com/Zi1ee/Patrol/blob/bd8bc23f264c1ab1cd0a5a02d0cbd153df72ef3b/docs/玩法与教程-4.md)
+> [4.1 发布说明与 SHA-256](https://github.com/Zi1ee/Patrol/releases/tag/v4.1.0) · [玩法与键位](https://github.com/Zi1ee/Patrol/blob/18168405791b8103da3343e755bbc9c4c4f77e8f/docs/%E7%8E%A9%E6%B3%95%E4%B8%8E%E6%95%99%E7%A8%8B-4.md)
 
-- **安装版**：首装可选本机 NTFS 磁盘上的新目录。可创建桌面快捷方式，核实的旧链接仅在确认后替换并备份。升级沿用安装位置；只有确认清理且新安装通过校验后，才清理受管旧程序。不会删除自己下载的 EXE、ZIP、解压目录或存档。
-- **便携版**：只需一个 EXE，双击开玩，不安装、不手动解压，也不改原快捷方式。若选 ZIP，请完整解压后打开 `Patrol-3` 里的 `Patrol 3.exe`。
+- **安装版**：首装可选择本机 NTFS 磁盘上的新目录，之后沿用安装位置。重复安装同版不会复制程序。升级保留一份完整回退；更早的受管回退须单独同意才处理。可以自行选择、确认只把一个已验证的旧版 EXE 移入回收站。不自动删除下载包、旧文件夹或存档。
+- **便携版**：下载这个 EXE 后双击，不安装、不手动解压、不改快捷方式。若选 ZIP，请完整解压后运行 `Patrol-3` 内的 `Patrol 3.exe`。
 - **启动条件**：Windows x64 和 Edge 或 Chrome，Java 已随包提供。EXE 未签名，Windows 可能显示安全提示。
-- **从 Patrol 3 升级**：旧预览版只检查 3.x 预览频道，须从上面的官方发布页手动下载 4.0。先退出旧游戏，在同一 Windows 用户下用原游戏账号登录，不用搬档。4.0 启动时备份可读取的原数据库，再迁移；确认进度前保留旧包和备份，别让 3.0 和 4.0 交替写同一个存档。账号不跨 Windows 用户或电脑同步。
+- **升级**：4.0 可以从设置检查更新，再打开官方发布页手动下载。3.x 预览玩家可直接使用上面的链接。先退出旧游戏，再在同一 Windows 用户下用原游戏账号登录。账号、资产与进度保留；确认迁移成功前保留旧包和数据库备份，不要两版共用迁移后的存档。
 
-## 4.0 更新
+## 4.1 更新
+
+- **仓库看属性和数量。** 指针停在装备上时显示属性，离开就收起；键盘聚焦也可查看。已装备、闲置装备和零件数量会随仓库操作更新。
+- **右键升级，两件对比。** 右键能看到升级费用和不可升级的原因。先选第一件，再选第二件查看并排属性与差值。
+- **闲置装备批量出售。** 选择可出售的装备和数量，确认名称、件数和预计金币后统一结算。保护中的装备和当前装备不会被批量卖出。
+- **后期成长放缓。** 调低部分后期装备与机体增益、局内累积和后期结算奖励；原有装备、金币、钻石、零件、已获得的等级和进度不回收。
+
+![Patrol 4.1 仓库的实时数量与两件装备并排对比](docs/screenshots/4.1/warehouse-compare.png)
+
+[查看批量出售核对画面](docs/screenshots/4.1/batch-sale-review.png)
+
+## 4.x 基本玩法
 
 ![Patrol 4.0 模式轮播与自由飞行规则入口](docs/screenshots/4.0/mode-carousel.png)
 
@@ -27,9 +38,11 @@
 
 默认飞行按键：W/A/S/D 飞行，J 机炮、U 导弹、K 生存追踪弹，E 制动、I 技能，1/2/3 局内强化。B 暂停开仓，H 用维修血包，进入 EXIT 后长按 Q 2.5 秒撤离。飞行学院可以逐项练习。
 
-从 [4.0 源码](https://github.com/Zi1ee/Patrol/tree/bd8bc23f264c1ab1cd0a5a02d0cbd153df72ef3b) 启动，请先准备 JDK、Maven、Node.js 和 Edge 或 Chrome，再运行 `Start-Patrol-3.cmd`。只本地练习可先执行 `npm run build`，再打开 `dist/Patrol-3.html`（文件名保留兼容）。详见[构建与升级说明](https://github.com/Zi1ee/Patrol/blob/bd8bc23f264c1ab1cd0a5a02d0cbd153df72ef3b/docs/Patrol4-Windows.md)。
+从 [4.1 源码](https://github.com/Zi1ee/Patrol/tree/18168405791b8103da3343e755bbc9c4c4f77e8f) 启动，请先准备 JDK、Maven、Node.js 和 Edge 或 Chrome，再运行 `Start-Patrol-3.cmd`。只本地练习可先执行 `npm run build`，再打开 `dist/Patrol-3.html`（文件名保留兼容）。详见[构建与升级说明](https://github.com/Zi1ee/Patrol/blob/18168405791b8103da3343e755bbc9c4c4f77e8f/docs/Patrol4-Windows.md)。
 
 ## 历史版
+
+[Patrol 4.0 发布存档](https://github.com/Zi1ee/Patrol/releases/tag/v4.0.0)
 
 [Patrol 3.0 Preview 5 发布存档](https://github.com/Zi1ee/Patrol/releases/tag/v3.0.0-preview.5)
 
