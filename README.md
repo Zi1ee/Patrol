@@ -1,55 +1,37 @@
-# Patrol 3.0 · Air Combat & Survival（预览版 5）
+# Patrol 4.0 · Air Combat & Survival
 
-驾驶一架雀鹰，贴着夕阳下的湖面飞进山谷。**Patrol** 是一款像素风街机飞行游戏：你可以自由探索、完成护航任务，也可以在「生存夺宝」里搜集物资。在本局仓库里组合装备、用积分换补给，再带着战利品穿过绿色撤离门。
+秋日湖区、风暴航线和新战机。**Patrol** 是一款单人像素街机飞行游戏：可以自在飞行、执行任务、挑战六章三十关，或在生存夺宝中搜集物资并撤离。
 
-> **[下载 Windows x64 安装版（可选 D / E 盘，约 235 MiB）](https://github.com/Zi1ee/Patrol/releases/download/v3.0.0-preview.5/Patrol-3.0.0-preview.5-windows-x64-choose-folder-setup.exe)** · **[下载单文件便携 EXE（约 177 MiB）](https://github.com/Zi1ee/Patrol/releases/download/v3.0.0-preview.5/Patrol-3.0.0-preview.5-windows-x64-portable.exe)** · [版本说明与 SHA-256](https://github.com/Zi1ee/Patrol/releases/tag/v3.0.0-preview.5)
+> **[下载 Windows x64 安装版 · 可选 D / E 盘](https://github.com/Zi1ee/Patrol/releases/download/v4.0.0/Patrol-4.0.0-windows-x64-choose-folder-setup.exe)** · **[单文件便携 EXE](https://github.com/Zi1ee/Patrol/releases/download/v4.0.0/Patrol-4.0.0-windows-x64-portable.exe)** · [备用 ZIP](https://github.com/Zi1ee/Patrol/releases/download/v4.0.0/Patrol-4.0.0-windows-x64.zip)
 >
-> 两个版本均需 Edge 或 Chrome，EXE 未签名，Windows 可能显示安全提示。下载其中一个即可。首次游玩请注册本机账号。
+> [官方发布说明和 SHA-256](https://github.com/Zi1ee/Patrol/releases/tag/v4.0.0) · [玩法与键位](https://github.com/Zi1ee/Patrol/blob/bd8bc23f264c1ab1cd0a5a02d0cbd153df72ef3b/docs/玩法与教程-4.md)
 
-**需要选盘符、创建桌面快捷方式：使用安装版。** 首装请选择本机 NTFS 磁盘上的新目录，升级沿用原受管目录。安装时可以取消、保留旧版备份，或在新版核验成功后清理安装器管理的旧程序。手动下载的 EXE、ZIP、解压目录及存档不会清理。核实过的旧快捷方式只有确认后才替换，并保留备份。
+- **安装版**：首装可选本机 NTFS 磁盘上的新目录。可创建桌面快捷方式，核实的旧链接仅在确认后替换并备份。升级沿用安装位置；只有确认清理且新安装通过校验后，才清理受管旧程序。不会删除自己下载的 EXE、ZIP、解压目录或存档。
+- **便携版**：只需一个 EXE，双击开玩，不安装、不手动解压，也不改原快捷方式。若选 ZIP，请完整解压后打开 `Patrol-3` 里的 `Patrol 3.exe`。
+- **启动条件**：Windows x64 和 Edge 或 Chrome，Java 已随包提供。EXE 未签名，Windows 可能显示安全提示。
+- **从 Patrol 3 升级**：旧预览版只检查 3.x 预览频道，须从上面的官方发布页手动下载 4.0。先退出旧游戏，在同一 Windows 用户下用原游戏账号登录，不用搬档。4.0 启动时备份可读取的原数据库，再迁移；确认进度前保留旧包和备份，别让 3.0 和 4.0 交替写同一个存档。账号不跨 Windows 用户或电脑同步。
 
-**只想双击开玩：使用便携 EXE。** 不安装、不需手动解压，也不创建或替换桌面快捷方式。也可用[备用 ZIP](https://github.com/Zi1ee/Patrol/releases/download/v3.0.0-preview.5/Patrol-3.0.0-preview.5-windows-x64.zip)，完整解压后进入 `Patrol-3`，双击 `Patrol 3.exe`。
+## 4.0 更新
 
-**老玩家升级**：先退出旧游戏，在同一个 Windows 用户下用原账号登录，不必移动存档，进度不跨设备同步。预览版 4 起可在游戏里检查新版；发现新版后从官方发布页手动下载，不会自动安装。
+![Patrol 4.0 模式轮播与自由飞行规则入口](docs/screenshots/4.0/mode-carousel.png)
 
-## 本版重点：生存夺宝
+- **机库、账号仓库、商店分开。** 机库只展示已拥有的战机。账号仓库左边是已装备，右边是可排序的闲置装备；右键、菜单键、Shift+F10 或触屏「⋯」打开操作。生存里按 B 打开的局内仓库依然独立。
+- **每日战机。** 商店从未拥有的战机中生成最多三架，每天 **UTC 00:00** 刷新（北京时间 08:00）。当日已购不会补位。战机可用金币或钻石购买，从 Lv.1 起步；涂装和炫彩在单机的机库页面用钻石解锁，预览不收费。
+- **起飞先看规则。** 左下角菜单可用 W/S、滚轮及 Enter。点开始飞行后用 A/D 或左右箭头切换模式卡，再按 Enter 查看规则。飞行时只接受键盘操作，菜单仍可点按。
+- **新飞机与成长。** 红隼、星鳐、极光加入，机库共 11 种机型。敌机外观随种子变化，不影响正式重放。装备和敌机上限提高、每级收益变缓，生存对局仍由本机服务器验证。
+- **飞行员顶栏。** 点击金币、钻石可查赚取方式和用途，邮件里可看更新说明或真实晋级通知。等级紧靠用户名；点用户名查看资料。
 
-- **B 暂停开仓。** 仓库从 10 格可扩到 14、18 格，可选中物品强化、合成或丢弃。拾取装备时会提示配方及缺少的材料。
-- **中期成长与补给。** 调整敌机密度，每个前期阶段提供转向、耐久和补给。暂停可用局内积分买弹药和维修血包（H 使用），不扣账户金币。
-- **追踪弹与撤离。** Tab 选中敌机，J 使用追踪弹，范围内无遮挡即可命中，无需等待锁定。进入绿色 EXIT 后长按 Q **2.5 秒**，右上角显示读条。受伤不打断；松开或离开重置，被击毁不能撤离。
+![Patrol 4.0 仓库：已装备、可排序的闲置清单和右键菜单](docs/screenshots/4.0/account-warehouse.png)
 
-![预览版 5 实机：仓位、扩容、选中物品强化和配方](docs/screenshots/3.0/preview5-warehouse.png)
+[查看每日商店实机画面](docs/screenshots/4.0/daily-shop.png)
 
-![预览版 5 实机：绿色 EXIT 与右上角撤离读条](docs/screenshots/3.0/preview5-exit.png)
+默认飞行按键：W/A/S/D 飞行，J 机炮、U 导弹、K 生存追踪弹，E 制动、I 技能，1/2/3 局内强化。B 暂停开仓，H 用维修血包，进入 EXIT 后长按 Q 2.5 秒撤离。飞行学院可以逐项练习。
 
-## 从首页出发
+从 [4.0 源码](https://github.com/Zi1ee/Patrol/tree/bd8bc23f264c1ab1cd0a5a02d0cbd153df72ef3b) 启动，请先准备 JDK、Maven、Node.js 和 Edge 或 Chrome，再运行 `Start-Patrol-3.cmd`。只本地练习可先执行 `npm run build`，再打开 `dist/Patrol-3.html`（文件名保留兼容）。详见[构建与升级说明](https://github.com/Zi1ee/Patrol/blob/bd8bc23f264c1ab1cd0a5a02d0cbd153df72ef3b/docs/Patrol4-Windows.md)。
 
-左下角有 **9 个选项**。按 **W / S** 或滚动鼠标滚轮上下选择，按 **Enter** 或直接点击确认。到达第一项或最后一项时，菜单会停住，不会跳到另一端。
+## 历史版
 
-| 顺序 | 菜单 |
-| :--- | :--- |
-| 01–03 | 开始飞行 → 飞行学院 → 机库 |
-| 04–06 | 成就与任务 → 战绩 → 指南 |
-| 07–09 | 起飞视角 → 声音 → 设置 |
-
-点击右上角的**用户名**可查看飞行员资料、修改密码或退出登录。声音默认关闭，打开后每切换一项会响一声。飞行按键提示在起飞后显示。
-
-## 选一架战机
-
-在 **机库** 里预览战机和涂装，选中已拥有的战机，点击 **设为出战**。8 架战机在飞行中各有自己的 3D 轮廓和原色。试试在追尾或俯视视角下对比白橙宽翼的泰坦和金红色的凤凰。更换涂装会保留机型轮廓。
-
-自由飞行可以临时换一架战机，不会改变下次出战的默认选择。飞行学院和生存模式的免费新手配置固定使用雀鹰。
-
-## 第一次玩，选什么模式？
-
-- **飞行学院**：25 节课都能先看演示，再单独练习。进度自动保存，下次登录可以接着学。
-- **自由飞行 / 空中对战**：想看风景就选一张地图，换个时段或天气；想练习对战就接下拦截、护航等任务。
-- **闯关模式**：从平稳飞行开始，逐步挑战夜航和风暴。共 6 章 30 关，每关最高三星。
-- **生存夺宝**：搜集物资、管理局内仓库，在限时撤离窗口长按 Q 带货返航。地图在左上，机体信息在左下，任务在右上，三块区域可在「设置 → 生存界面」分别调节大小。
-
-回到 **机库 → 合成图鉴**，可以查看 10 套配方、每种材料的缺口，点击材料还能查看获取途径。
-
-[新手教程与操作说明](https://github.com/Zi1ee/Patrol/blob/efe33d8c9636c72bb116217455f55775fc5fcbeb/docs/玩法与教程-3.md) · [预览版 5 源码](https://github.com/Zi1ee/Patrol/tree/efe33d8c9636c72bb116217455f55775fc5fcbeb)
+[Patrol 3.0 Preview 5 发布存档](https://github.com/Zi1ee/Patrol/releases/tag/v3.0.0-preview.5)
 
 ---
 
